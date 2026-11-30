@@ -156,7 +156,6 @@
 
     .card-footer {
       display: flex;
-      gap: 0.6rem;
     }
 
     .btn {
@@ -177,17 +176,6 @@
 
     .btn-primary:hover {
       background: var(--primary-hover);
-    }
-
-    .btn-secondary {
-      background: var(--bg);
-      color: var(--text);
-      border: 1px solid var(--border);
-      flex: 0 0 auto;
-    }
-
-    .btn-secondary:hover {
-      background: #e2e8f0;
     }
 
     .empty-state {
@@ -220,7 +208,7 @@
 <div class="container">
   <header>
     <h1>OpenBIM &amp; Tiefbau Web-Tools</h1>
-    <p class="subtitle">Browserbasierte HTML-Werkzeuge für IFC-Bearbeitung, Normbauteile und Geodaten – komplett clientseitig ohne Installation.</p>
+    <p class="subtitle">Browserbasierte HTML-Werkzeuge für IFC-Bearbeitung, Normbauteile und Geodaten – ohne Installation direkt im Browser nutzbar.</p>
   </header>
 
   <div class="controls">
@@ -235,7 +223,7 @@
     <div class="disclaimer">
       <strong>Hinweis zur Nutzung:</strong> Alle bereitgestellten Werkzeuge sind private Open-Source-Hilfsmittel. Die erzeugten IFC-Dateien und Berechnungen sind vor der Verwendung in der Planung oder Ausführung eigenverantwortlich durch den zuständigen Fachplaner auf Normkonformität und Richtigkeit zu prüfen.
     </div>
-    <p>Quellcode &amp; Feedback auf <a href="https://github.com" target="_blank">GitHub</a> · Alle Dateien werden lokal im Browser verarbeitet (kein Upload auf Server).</p>
+    <p>Quellcode &amp; Feedback auf <a href="https://github.com" target="_blank">GitHub</a> · Deine IFC-Dateien werden ausschliesslich lokal im Browser verarbeitet und nicht auf einen Server hochgeladen.</p>
   </footer>
 </div>
 
@@ -289,7 +277,6 @@
 
   let activeCategory = "Alle";
 
-  // Kategorien automatisch aus der Liste erzeugen
   const categories = ["Alle", ...new Set(TOOLS.map(t => t.category))];
 
   function renderFilters() {
@@ -336,7 +323,6 @@
         </div>
         <div class="card-footer">
           <a href="${tool.path}" class="btn btn-primary">Tool öffnen</a>
-          <a href="${tool.path}" download class="btn btn-secondary" title="HTML-Datei lokal speichern">⬇ HTML</a>
         </div>
       `;
       grid.appendChild(card);
