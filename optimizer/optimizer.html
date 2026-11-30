@@ -31,6 +31,19 @@
   label.inline { flex-direction: row; align-items: center; gap: 8px; cursor: pointer; }
   .drop { border: 2px dashed var(--border); border-radius: 10px; padding: 20px; text-align: center; cursor: pointer; transition: border-color .2s; }
   .drop.drag { border-color: var(--accent); background: rgba(56,189,248,.06); }
+  .drop.pending { border-color: var(--accent); background: rgba(56,189,248,.16); box-shadow: 0 0 18px rgba(56,189,248,.18); min-height: 150px; }
+  .title-drop { width: 100%; max-width: none; min-height: 72px; padding: 18px 24px; text-align: left; }
+  .title-drop.loaded { min-height: 72px; border-color: var(--border); background: rgba(15,23,42,.38); box-shadow: none; }
+  .title-drop.pending h1 { margin-bottom: 16px; }
+  .title-drop.loaded h1 { margin: 0 0 8px; }
+  .title-drop .loaded-meta { color: var(--text); font-size: 0.95rem; }
+  .file-status { border-left: 4px solid var(--accent); background: rgba(56,189,248,.06); }
+  .analysis-status { border-left: 4px solid var(--ok); background: rgba(34,197,94,.05); }
+  .type-summary { display: grid; gap: 6px; margin-top: 8px; }
+  .type-summary-label { display: flex; justify-content: space-between; gap: 12px; font-size: .78rem; color: var(--muted); }
+  .type-bar { height: 8px; border-radius: 999px; background: #0f172a; overflow: hidden; }
+  .type-bar-segments { display: flex; height: 100%; width: 100%; }
+  .type-bar-segments span { min-width: 2px; height: 100%; }
   table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
   th, td { padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; }
   th { color: var(--muted); font-weight: 600; position: sticky; top: 0; background: var(--card); }
@@ -95,52 +108,17 @@
 </head>
 <body>
 <div class="wrap">
-  <div class="card row between">
-    <div>
-      <h1>IFC Optimizer</h1>
-      <div class="status" id="status">Initialisiere WASM-Module...</div>
-    </div>
-    <div class="row">
-      <button id="btnExport" class="success" disabled>IFC speichern</button>
-    </div>
-  </div>
-
-  <div class="card drop" id="dropZone">
+  <div class="card drop pending title-drop" id="dropZone">
     <input type="file" id="fileInput" accept=".ifc" hidden>
-    <div><strong>IFC-Datei hier ablegen</strong> oder klicken zum Auswählen</div>
-    <div class="status" id="fileInfo">Keine Datei geladen</div>
-    <div class="status" id="sizeInfo"></div>
+    <h1>IFC Optimizer</h1>
+    <div id="dropPrompt"><strong>IFC-Datei hier ablegen</strong> oder klicken zum Auswählen</div>
+    <div class="loaded-meta" id="fileInfo" hidden></div>
   </div>
 
-  <div class="stats">
-    <div class="stat">
-      <div class="stat-label">Dreiecke vorher</div>
-      <div class="stat-val" id="triBefore">-</div>
-    </div>
-    <div class="stat">
-      <div class="stat-label">Dreiecke nachher</div>
-      <div class="stat-val ok" id="triAfter">-</div>
-    </div>
-    <div class="stat">
-      <div class="stat-label">Reduktion</div>
-      <div class="stat-val accent" id="triSaved">-</div>
-    </div>
-    <div class="stat">
-      <div class="stat-label">Box / Zylinder / Extrusion ersetzt</div>
-      <div class="stat-val ok" id="primStat" style="font-size:1rem;padding-top:4px;">-</div>
-    </div>
-    <div class="stat">
-      <div class="stat-label">Auto-Instanzen</div>
-      <div class="stat-val accent" id="autoInstStat" style="font-size:1rem;padding-top:4px;">-</div>
-    </div>
-    <div class="stat">
-      <div class="stat-label">Schema / Einheit</div>
-      <div class="stat-val" id="modelMeta" style="font-size:1rem;padding-top:6px;">-</div>
-    </div>
-    <div class="stat">
-      <div class="stat-label">Dateigröße (grobe Schätzung)</div>
-      <div class="stat-val" id="sizeEst" style="font-size:1rem;padding-top:6px;">-</div>
-    </div>
+  <div class="card analysis-status" id="analysisStatusCard">
+    <strong>Geometrie-Analyse</strong>
+    <div class="status" id="sizeInfo">Noch keine Analyse vorhanden</div>
+    <div class="type-summary" id="typeSummary" hidden></div>
   </div>
 
   <div class="card row between">
@@ -179,7 +157,7 @@
     </div>
   </div>
 
-  <details class="grp" open>
+  <details class="grp" id="primitiveSection" open>
     <summary>Primitiv-Erkennung (1 Box · 2 Zylinder · 3 Hohlzylinder · 4 Kegel · 5 Extrusion · 6 Bogen · 7 Rotationskörper)</summary>
   <div class="card row between">
     <div class="row">
@@ -377,6 +355,51 @@
   </div>
 
   <div class="card">
+    <div class="row between" style="margin-bottom:12px;">
+      <strong>10 · Analyse</strong>
+      <div class="row">
+        <label>Export-Schema
+          <select id="exportSchema">
+            <option value="IFC4">IFC4</option>
+            <option value="IFC4.3">IFC4.3</option>
+          </select>
+        </label>
+        <button id="btnExport" class="success" disabled>IFC exportieren</button>
+      </div>
+    </div>
+    <div class="stats">
+      <div class="stat">
+        <div class="stat-label">Dreiecke vorher</div>
+        <div class="stat-val" id="triBefore">-</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Dreiecke nachher</div>
+        <div class="stat-val ok" id="triAfter">-</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Reduktion</div>
+        <div class="stat-val accent" id="triSaved">-</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Box / Zylinder / Extrusion ersetzt</div>
+        <div class="stat-val ok" id="primStat" style="font-size:1rem;padding-top:4px;">-</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Auto-Instanzen</div>
+        <div class="stat-val accent" id="autoInstStat" style="font-size:1rem;padding-top:4px;">-</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Schema / Einheit</div>
+        <div class="stat-val" id="modelMeta" style="font-size:1rem;padding-top:6px;">-</div>
+      </div>
+      <div class="stat">
+        <div class="stat-label">Dateigröße (grobe Schätzung)</div>
+        <div class="stat-val" id="sizeEst" style="font-size:1rem;padding-top:6px;">-</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
     <div class="row between" style="margin-bottom:10px;">
       <div class="row">
         <button id="btnToggleView" class="view-toggle" type="button" aria-label="Vorschau einklappen" title="Vorschau einklappen" aria-expanded="true">▾</button>
@@ -405,21 +428,6 @@
     <div class="row between" style="margin-bottom:10px;">
       <div><strong>Elemente (Klick auf Zeile = 3D-Fokus)</strong> <span class="status" id="tableNote"></span></div>
       <div class="row">
-        <label>Geo-Filter
-          <select id="geoFilter">
-            <option value="">Alle</option>
-            <option value="mesh">Brep/Mesh</option>
-            <option value="param">Parametrisch</option>
-            <option value="box">Box</option>
-            <option value="cylinder">Zylinder</option>
-            <option value="hollow">Hohlzyl.</option>
-            <option value="prism">Extrusion</option>
-            <option value="bend">Bogen</option>
-            <option value="cone">Kegel</option>
-            <option value="revolve">Rotationskörper</option>
-            <option value="inst">Instanz</option>
-          </select>
-        </label>
         <button id="btnSelectSuggested" disabled>Vorgeschlagene wählen</button>
         <button id="btnSelectNone" disabled>Keine wählen</button>
       </div>
@@ -460,8 +468,48 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 
 const $ = id => document.getElementById(id);
-const statusEl = $('status');
-const setStatus = msg => { statusEl.textContent = msg; };
+const setStatus = () => {};
+
+const renderTypeSummary = (byType, totalTypeBytes, geoTotal, savedSize) => {
+  const top = [...byType.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6);
+  const colors = ['#38bdf8', '#22c55e', '#f59e0b', '#a78bfa', '#f472b6', '#94a3b8'];
+  const summary = $('typeSummary');
+  if (!summary) return;
+  summary.hidden = top.length === 0;
+  summary.replaceChildren();
+  const labels = top.map(([name, bytes], i) => {
+    const pct = totalTypeBytes ? bytes / totalTypeBytes * 100 : 0;
+    const label = document.createElement('div');
+    label.className = 'type-summary-label';
+    const nameEl = document.createElement('span');
+    nameEl.textContent = name;
+    const pctEl = document.createElement('strong');
+    pctEl.textContent = `${pct.toFixed(1).replace('.', ',')} %`;
+    label.append(nameEl, pctEl);
+    label.style.setProperty('--type-color', colors[i]);
+    summary.append(label);
+  });
+  const bar = document.createElement('div');
+  bar.className = 'type-bar';
+  const segments = document.createElement('div');
+  segments.className = 'type-bar-segments';
+  for (let i = 0; i < top.length; i++) {
+    const pct = totalTypeBytes ? top[i][1] / totalTypeBytes * 100 : 0;
+    const segment = document.createElement('span');
+    segment.style.width = `${pct}%`;
+    segment.style.background = colors[i];
+    segment.title = `${top[i][0]}: ${pct.toFixed(1).replace('.', ',')} %`;
+    segments.append(segment);
+  }
+  bar.append(segments);
+  summary.append(bar);
+  const result = top.map(([name, bytes]) => {
+    const pct = totalTypeBytes ? bytes / totalTypeBytes * 100 : 0;
+    return `${name} ${pct.toFixed(1).replace('.', ',')} %`;
+  }).join(' · ');
+  const geoPct = savedSize ? geoTotal / savedSize * 100 : 0;
+  $('sizeInfo').textContent = `Grösste Typen: ${result}. Körper-Geometrie: ${geoPct.toFixed(0)} % der Datei.`;
+};
 
 const ifcApi = new WebIFC.IfcAPI();
 ifcApi.SetWasmPath('https://cdn.jsdelivr.net/npm/web-ifc@0.0.77/', true);
@@ -546,7 +594,6 @@ function pickAt(vp, ev) {
   expandedRepItems.add(r.id);
   renderTable();
   if (!document.querySelector('#tbody tr.picked')) {
-    $('geoFilter').value = '';
     document.querySelectorAll('[data-table-filter]').forEach(i => { i.value = ''; });
     renderTable();
   }
@@ -1020,8 +1067,14 @@ function update3DPreview(resetCamera) {
 async function loadFile(file) {
   pickedItem = null;
   if (!ready) return;
+  $('dropZone').classList.remove('pending');
+  $('dropZone').classList.add('loaded');
+  $('dropPrompt').hidden = true;
+  $('fileInfo').hidden = false;
+  $('fileInfo').textContent = `${file.name} — ${(file.size / 1048576).toFixed(2)} MB — Analyse der Geometrie läuft`;
   setStatus('Lade und analysiere IFC...');
   await new Promise(r => setTimeout(r, 20));
+  setStatus('Analysiere IFC-Typen');
   if (modelID !== null) {
     ifcApi.CloseModel(modelID);
     modelID = null;
@@ -1038,6 +1091,7 @@ async function loadFile(file) {
   modelID = ifcApi.OpenModel(rawFileBytes, { COORDINATE_TO_ORIGIN: false });
   rawFileBytes = null;
   schemaName = ifcApi.GetModelSchema(modelID) || 'IFC4';
+  $('exportSchema').value = /^IFC4X3/i.test(schemaName) ? 'IFC4.3' : 'IFC4';
   unitScale = detectUnitScale(modelID);
   contextID = detectContextID(modelID);
 
@@ -1167,7 +1221,7 @@ async function loadFile(file) {
 
   const meshCount = elements.filter(e => !e.isParametric).length;
   const paramCount = elements.length - meshCount;
-  $('fileInfo').textContent = `${file.name} (${(file.size / 1048576).toFixed(2)} MB) — ${elements.length} Elemente (${meshCount} Brep/Mesh, ${paramCount} Parametrisch)${diag.firstErr ? ' | ' + diag.firstErr : ''}${streamErr ? ' | ' + streamErr : ''}`;
+  $('fileInfo').textContent = `${file.name} — ${(file.size / 1048576).toFixed(2)} MB — ${elements.length.toLocaleString('de-CH')} Elemente`;
   $('modelMeta').textContent = `${schemaName} / ${unitScale} m`;
   let primMsg = '';
   if (elements.length) {
@@ -1184,7 +1238,7 @@ async function loadFile(file) {
   $('btnSelectNone').disabled = elements.length === 0;
   document.querySelectorAll('.stageBtn').forEach(x => { x.disabled = elements.length === 0; });
   $('btnExport').disabled = elements.length === 0;
-  setStatus(elements.length ? `Analyse abgeschlossen.${primMsg ? ' ' + primMsg + '.' : ''} Vorschlag prüfen und Decimation ausführen oder direkt exportieren.` : 'Keine Geometrie-Meshes geladen.');
+  setStatus(elements.length ? 'Analyse der Geometrie abgeschlossen' : 'Keine Geometrie-Meshes geladen.');
 }
 
 const tick = () => new Promise(r => setTimeout(r));
@@ -2521,7 +2575,10 @@ function countKind(k) {
 }
 
 function updateStageInfo() {
-  for (const k of STAGES) { const u = STAGE_UI[k]; $(u.info).textContent = $(u.chk).checked ? `${countKind(k)} erkannt` : ''; }
+  for (const k of STAGES) {
+    const u = STAGE_UI[k];
+    $(u.info).textContent = $(u.chk).checked ? `Geometrie ${PRIM_LABEL[k]}: ${countKind(k)} erkannt` : '';
+  }
 }
 
 function splitComponents(v, indices, stride, minTris = 12, maxParts = 32) {
@@ -2690,9 +2747,8 @@ async function detectAllPrimitives() {
     const y = remaining.length;
     let x = 0, found = 0, t0 = performance.now();
     const show = () => {
-      const t = `${x.toLocaleString('de-CH')} / ${y.toLocaleString('de-CH')} · ${found.toLocaleString('de-CH')} erkannt`;
-      infoEl.textContent = t;
-      setStatus(`${PRIM_LABEL[k]}: ${t}`);
+      infoEl.textContent = `Geometrie ${PRIM_LABEL[k]}: ${x.toLocaleString('de-CH')} / ${y.toLocaleString('de-CH')} · ${found.toLocaleString('de-CH')} erkannt`;
+      setStatus(`${PRIM_LABEL[k]} wird analysiert`);
     };
     show();
     await tick();
@@ -3251,7 +3307,7 @@ function renderTable() {
   clearHover();
   const tbody = $('tbody');
   tbody.innerHTML = '';
-  const filter = ($('geoFilter') || {}).value || '';
+  const filter = '';
   const primOn = $('chkDetectPrimitives').checked;
   const autoOn = $('chkAutoInst').checked;
   const autoMapElementIds = new Set(autoOn
@@ -3485,6 +3541,13 @@ for (const id of ['chkProtectParametric', 'chkSkipMapped', 'thresholdInput', 'ba
 $('btnSuggest').onclick = () => recompute();
 const runRecompute = async (k) => {
   if (!elements.length) return;
+  if (k !== 'merge') {
+    const primitiveSection = $('primitiveSection');
+    if (primitiveSection) {
+      primitiveSection.open = true;
+      primitiveSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }
   cancelFlag = false;
   setBusy(true);
   let succeeded = false;
@@ -3512,7 +3575,6 @@ $('mergeThr').onchange = () => { if ($('chkMerge').checked) runRecompute(); };
 $('btnMerge').onclick = () => { $('chkMerge').checked = true; runRecompute('merge'); };
 $('brepTolFactor').onchange = () => { if (elements.length) runRecompute(); };
 $('chkTintPrims').onchange = () => { update3DPreview(false); needsRender = true; };
-$('geoFilter').onchange = () => renderTable();
 document.querySelectorAll('[data-table-filter]').forEach(input => {
   input.addEventListener(input.tagName === 'SELECT' ? 'change' : 'input', renderTable);
 });
@@ -4162,7 +4224,16 @@ async function analyzeFileSize() {
   text = null;
   const idx = buildRefIndex(entities);
   const byType = new Map();
-  for (const [, e] of entities) byType.set(e.type || '(komplex)', (byType.get(e.type || '(komplex)') || 0) + entSize(e));
+  let typeEntityCount = 0;
+  for (const [, e] of entities) {
+    byType.set(e.type || '(komplex)', (byType.get(e.type || '(komplex)') || 0) + entSize(e));
+    typeEntityCount++;
+    if (typeEntityCount % 5000 === 0) {
+      const liveTotal = [...byType.values()].reduce((sum, bytes) => sum + bytes, 0);
+      renderTypeSummary(byType, liveTotal, 0, 0);
+      await tick();
+    }
+  }
   const repIds = new Map();
   let geoTotal = 0, n = 0;
   for (const el of elements) {
@@ -4194,8 +4265,8 @@ async function analyzeFileSize() {
   }
   let instMsg = '';
   try { instMsg = analyzeInstances(entities, idx); } catch (e) { console.warn(e); instMsg = 'Instanz-Analyse fehlgeschlagen'; }
-  const top = [...byType.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([t, b]) => `${t} ${mb(b)} MB`).join(' · ');
-  $('sizeInfo').textContent = `Datei ${mb(savedSize)} MB, davon Körper-Geometrie der Elemente ≈ ${mb(geoTotal)} MB (${(geoTotal / savedSize * 100).toFixed(0)} %). Grösste Typen: ${top}. Repräsentationen: ${[...repIds.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, v]) => `${k}×${v}`).join(' · ')}. Instanzen: ${instMsg}`;
+  const totalTypeBytes = [...byType.values()].reduce((sum, bytes) => sum + bytes, 0);
+  renderTypeSummary(byType, totalTypeBytes, geoTotal, savedSize);
 }
 
 function loopToCurve(lp, tol) {
@@ -4304,10 +4375,13 @@ async function exportIfc() {
   let nextId = maxId + 1;
   const addEnt = (type, argsStr) => { const id = nextId++; entities.set(id, { id, type, argsStr }); return id; };
 
+  const exportSchema = $('exportSchema').value;
+  const sourceIsIFC2X3 = /^IFC2X3/i.test(schemaName);
   const isIFC2X3 = false;
-  const isX3 = /^IFC4X3/i.test(schemaName);
-  if (schemaName.startsWith('IFC2X3')) {
-    header = header.replace(/FILE_SCHEMA\s*\(\s*\(\s*'[^']+'\s*\)\s*\)/i, "FILE_SCHEMA(('IFC4'))");
+  const isX3 = exportSchema === 'IFC4.3';
+  const schemaIdentifier = isX3 ? 'IFC4X3' : 'IFC4';
+  header = header.replace(/FILE_SCHEMA\s*\(\s*\(\s*'[^']+'\s*\)\s*\)/i, `FILE_SCHEMA(('${schemaIdentifier}'))`);
+  if (sourceIsIFC2X3) {
     header = header.replace(/ViewDefinition\s*\[[^\]]*\]/i, 'ViewDefinition [ReferenceView_V1.2]');
     const PAD = { IFCWALL:[8,1], IFCWALLSTANDARDCASE:[8,1], IFCBEAM:[8,1], IFCCOLUMN:[8,1], IFCPLATE:[8,1], IFCMEMBER:[8,1],
       IFCCURTAINWALL:[8,1], IFCOPENINGELEMENT:[8,1], IFCBUILDINGELEMENTPART:[8,1], IFCDISCRETEACCESSORY:[8,1], IFCFASTENER:[8,1],
@@ -4389,14 +4463,24 @@ async function exportIfc() {
     if (e.type === 'IFCCONVERSIONBASEDUNIT') {
       const a = splitStepArgs(e.argsStr);
       if (/PLANEANGLEUNIT/.test(a[1] || '') || /DEGREE/i.test(a[2] || '')) {
-        const mwuRef = (/#(\d+)/.exec(a[3] || a[2] || a[1] || '') || [])[1];
-        const mu = mwuRef ? entities.get(Number(mwuRef)) : null;
-        const raw = mu && (mu.argsStr.match(/IFC(?:PLANEANGLE|RATIO)MEASURE\(([^)]+)\)/i) || [])[1];
-        const v = raw ? Number(raw) : 0;
-        if (v > 0) {
+        const mwuRefs = extractRefs(a.join(','));
+        let factor = 0;
+        for (const ref of mwuRefs) {
+          const mu = entities.get(ref);
+          if (!mu || mu.type !== 'IFCMEASUREWITHUNIT') continue;
+          const ma = splitStepArgs(mu.argsStr);
+          const numeric = (ma[0] || '').replace(/[^0-9.+-Ee]/g, '');
+          const v = Number(numeric);
+          if (Number.isFinite(v) && v > 0) { factor = v; break; }
+        }
+        if (!factor) {
+          const name = (a.join(' ').match(/'([^']*(?:DEGREE)[^']*)'/i) || [])[1] || '';
+          if (/DEGREE/i.test(name)) factor = Math.PI / 180;
+        }
+        if (factor > 0) {
           hasAngleUnit = true;
-          if (v > 0.5) angleF = Math.PI / 180;
-          else angleF = v;
+          if (/DEGREE/i.test(a.join(' ')) && factor > 0.5) angleF = Math.PI / 180;
+          else angleF = factor;
         }
       }
     } else if (e.type === 'IFCSIUNIT') {
@@ -4604,8 +4688,9 @@ async function exportIfc() {
     }
 
     const shapeRepIds = [];
-    if (sweptIds.length) shapeRepIds.push(makeShapeRep(ctxRef, 'Body', 'SweptSolid', sweptIds));
-    if (tessellationIds.length) shapeRepIds.push(makeShapeRep(ctxRef, sweptIds.length ? 'Body-FallBack' : 'Body', 'Tessellation', tessellationIds));
+    if (sweptIds.length && tessellationIds.length) shapeRepIds.push(makeShapeRep(ctxRef, 'Body', 'SolidModel', [...sweptIds, ...tessellationIds]));
+    else if (sweptIds.length) shapeRepIds.push(makeShapeRep(ctxRef, 'Body', 'SweptSolid', sweptIds));
+    else if (tessellationIds.length) shapeRepIds.push(makeShapeRep(ctxRef, 'Body', 'Tessellation', tessellationIds));
     replaceElementBody(el, ent, args, shapeRepIds, originPlacement);
   }
 
@@ -4643,13 +4728,9 @@ async function exportIfc() {
         else tessellationIds.push(addTFS(sp.part));
       }
       const repMapIds = [];
-      if (sweptIds.length) {
-        const mapShapeId = makeShapeRep(ctxRef, 'Body', 'SweptSolid', sweptIds);
-        repMapIds.push(addEnt('IFCREPRESENTATIONMAP', `#${originAxis},#${mapShapeId}`));
-      }
-      if (tessellationIds.length) {
-        const identifier = sweptIds.length ? 'Body-FallBack' : 'Body';
-        const mapShapeId = makeShapeRep(ctxRef, identifier, 'Tessellation', tessellationIds);
+      if (sweptIds.length || tessellationIds.length) {
+        const both = sweptIds.length && tessellationIds.length;
+        const mapShapeId = makeShapeRep(ctxRef, 'Body', both ? 'SolidModel' : sweptIds.length ? 'SweptSolid' : 'Tessellation', [...sweptIds, ...tessellationIds]);
         repMapIds.push(addEnt('IFCREPRESENTATIONMAP', `#${originAxis},#${mapShapeId}`));
       }
       autoGrpWritten++;
@@ -4843,48 +4924,10 @@ async function exportIfc() {
       const owner = entities.get(rid);
       if (!owner || !sweptIds.length) continue;
       const args = splitStepArgs(owner.argsStr);
-      const remainingIds = extractRefs(args[3] || '');
-      const remainingTypes = remainingIds.map(id => (entities.get(id) || {}).type);
-      if (!remainingIds.length || !remainingTypes.every(type =>
-        type === 'IFCTRIANGULATEDFACESET' || type === 'IFCPOLYGONALFACESET')) continue;
-      const productShapeOwners = [...entities.values()].filter(e => {
-        if (e.type !== 'IFCPRODUCTDEFINITIONSHAPE') return false;
-        return extractRefs(splitStepArgs(e.argsStr)[2] || '').includes(rid);
-      });
-      const mapOwners = mapsByRepresentation.get(rid) || [];
-      const mappedUses = mapOwners.flatMap(map => (mappedItemsByMap.get(map.id) || [])
-        .filter(item => mappedItemParents.has(item.id))
-        .map(item => ({ map, item })));
-      if (!productShapeOwners.length && !mappedUses.length) continue;
-      const newShapeRepId = makeShapeRep(Number((/#(\d+)/.exec(args[0] || '') || [])[1]), 'Body', 'SweptSolid', sweptIds);
-      args[1] = "'Body-FallBack'";
-      args[2] = "'Tessellation'";
+      const refs = extractRefs(args[3] || '');
+      args[2] = refs.length ? "'SolidModel'" : "'SweptSolid'";
+      args[3] = `(${[...refs, ...sweptIds].map(id => '#' + id).join(',')})`;
       owner.argsStr = args.join(',');
-      for (const e of productShapeOwners) {
-        const pdsArgs = splitStepArgs(e.argsStr);
-        const refs = extractRefs(pdsArgs[2] || '');
-        if (!refs.includes(newShapeRepId)) refs.push(newShapeRepId);
-        pdsArgs[2] = `(${refs.map(id => '#' + id).join(',')})`;
-        e.argsStr = pdsArgs.join(',');
-      }
-      for (const map of mapOwners) {
-        const mapArgs = splitStepArgs(map.argsStr);
-        const newMapId = addEnt('IFCREPRESENTATIONMAP', `${mapArgs[0]},#${newShapeRepId}`);
-        for (const { item } of mappedUses.filter(use => use.map.id === map.id)) {
-          const itemArgs = splitStepArgs(item.argsStr);
-          const newItemId = addEnt('IFCMAPPEDITEM', `#${newMapId},${itemArgs[1] || '$'}`);
-          for (const parent of entities.values()) {
-            if (parent.type !== 'IFCSHAPEREPRESENTATION') continue;
-            const parentArgs = splitStepArgs(parent.argsStr);
-            const refs = extractRefs(parentArgs[3] || '');
-            if (!refs.includes(item.id)) continue;
-            if (!refs.includes(newItemId)) refs.push(newItemId);
-            parentArgs[3] = `(${refs.map(id => '#' + id).join(',')})`;
-            parent.argsStr = parentArgs.join(',');
-          }
-        }
-      }
-      repSwap.set(rid, [rid, newShapeRepId]);
     }
     for (const [rid, modes] of repItemModes) {
       const ownerEnt = entities.get(rid);
@@ -5059,7 +5102,7 @@ async function exportIfc() {
   a.download = fileName.replace(/\.ifc$/i, '') + '_reduced.ifc';
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-  setStatus(`Gespeichert: ${a.download} (${mb(blob.size)} MB, Original ${mb(fileSize)} MB) | Brep→TFS: ${convWritten} | Extrusionen: ${primWritten} (Instanzen: ${instPrimWritten}) | Auto-Instanzen: ${autoGrpWritten} Grp. (${autoElWritten} Elem.) | Instanz-TFS: ${instWritten} | STEP dedupliziert: ${mergedStructs.toLocaleString('de-CH')} | Entfernt: ${removedCount.toLocaleString('de-CH')} Entities (${mb(removedBytes)} MB), neu: ${mb(addedBytes)} MB`);
+  setStatus(`Gespeichert als ${exportSchema}: ${a.download} (${mb(blob.size)} MB, Original ${mb(fileSize)} MB) | Brep→TFS: ${convWritten} | Extrusionen: ${primWritten} (Instanzen: ${instPrimWritten}) | Auto-Instanzen: ${autoGrpWritten} Grp. (${autoElWritten} Elem.) | Instanz-TFS: ${instWritten} | STEP dedupliziert: ${mergedStructs.toLocaleString('de-CH')} | Entfernt: ${removedCount.toLocaleString('de-CH')} Entities (${mb(removedBytes)} MB), neu: ${mb(addedBytes)} MB`);
 }
 
 $('btnExport').onclick = async () => {
@@ -5067,6 +5110,9 @@ $('btnExport').onclick = async () => {
   try { await exportIfc(); }
   catch (e) { console.error(e); setStatus('Export-Fehler: ' + (e.message || e)); }
   $('btnExport').disabled = elements.length === 0;
+};
+$('exportSchema').onchange = () => {
+  if (elements.length) setStatus(`Exportziel gewechselt: ${$('exportSchema').value}.`);
 };
 </script>
 </body>
