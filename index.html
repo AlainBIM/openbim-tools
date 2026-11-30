@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OpenBIM & Tiefbau Web-Tools</title>
+  <style>
+    :root {
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --primary: #0f62fe;
+      --primary-hover: #0043ce;
+      --border: #e2e8f0;
+      --badge-bg: #eff6ff;
+      --badge-text: #1d4ed8;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 2rem 1rem;
+    }
+
+    .container {
+      max-width: 1100px;
+      margin: 0 auto;
+    }
+
+    header {
+      margin-bottom: 2rem;
+      border-bottom: 1px solid var(--border);
+      padding-bottom: 1.5rem;
+    }
+
+    h1 {
+      font-size: 1.8rem;
+      margin-bottom: 0.4rem;
+    }
+
+    .subtitle {
+      color: var(--muted);
+      font-size: 1rem;
+    }
+
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 1rem;
+      margin-bottom: 1.5rem;
+      align-items: center;
+    }
+
+    #searchInput {
+      flex: 1;
+      min-width: 250px;
+      padding: 0.7rem 1rem;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 1rem;
+      background: var(--card);
+    }
+
+    #searchInput:focus {
+      outline: 2px solid var(--primary);
+      border-color: transparent;
+    }
+
+    .filters {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+
+    .filter-btn {
+      padding: 0.5rem 0.9rem;
+      border: 1px solid var(--border);
+      background: var(--card);
+      border-radius: 20px;
+      cursor: pointer;
+      font-size: 0.85rem;
+      color: var(--text);
+      transition: all 0.15s;
+    }
+
+    .filter-btn:hover {
+      border-color: var(--primary);
+    }
+
+    .filter-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+    }
+
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+      gap: 1.2rem;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 1.3rem;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+
+    .card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 6px 16px rgba(0,0,0,0.06);
+    }
+
+    .card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 0.7rem;
+      gap: 0.5rem;
+    }
+
+    .badge {
+      background: var(--badge-bg);
+      color: var(--badge-text);
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 0.2rem 0.6rem;
+      border-radius: 6px;
+    }
+
+    .version {
+      font-size: 0.75rem;
+      color: var(--muted);
+      font-family: monospace;
+    }
+
+    .card h2 {
+      font-size: 1.15rem;
+      margin-bottom: 0.5rem;
+    }
+
+    .card p {
+      font-size: 0.9rem;
+      color: var(--muted);
+      margin-bottom: 1.2rem;
+    }
+
+    .card-footer {
+      display: flex;
+      gap: 0.6rem;
+    }
+
+    .btn {
+      display: inline-block;
+      text-decoration: none;
+      padding: 0.55rem 1rem;
+      border-radius: 6px;
+      font-size: 0.9rem;
+      font-weight: 500;
+      text-align: center;
+      flex: 1;
+    }
+
+    .btn-primary {
+      background: var(--primary);
+      color: #fff;
+    }
+
+    .btn-primary:hover {
+      background: var(--primary-hover);
+    }
+
+    .btn-secondary {
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      flex: 0 0 auto;
+    }
+
+    .btn-secondary:hover {
+      background: #e2e8f0;
+    }
+
+    .empty-state {
+      text-align: center;
+      padding: 3rem;
+      color: var(--muted);
+      display: none;
+    }
+
+    footer {
+      margin-top: 3rem;
+      padding-top: 1.5rem;
+      border-top: 1px solid var(--border);
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+
+    .disclaimer {
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      color: #92400e;
+      padding: 0.9rem 1rem;
+      border-radius: 8px;
+      margin-bottom: 1rem;
+    }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <h1>OpenBIM &amp; Tiefbau Web-Tools</h1>
+    <p class="subtitle">Browserbasierte HTML-Werkzeuge für IFC-Bearbeitung, Normbauteile und Geodaten – komplett clientseitig ohne Installation.</p>
+  </header>
+
+  <div class="controls">
+    <input type="text" id="searchInput" placeholder="Tool suchen (z. B. Schacht, IFC, Mesh, Raum, Geodaten)..." />
+    <div class="filters" id="filterButtons"></div>
+  </div>
+
+  <div class="grid" id="toolsGrid"></div>
+  <div class="empty-state" id="emptyState">Keine passenden Werkzeuge gefunden.</div>
+
+  <footer>
+    <div class="disclaimer">
+      <strong>Hinweis zur Nutzung:</strong> Alle bereitgestellten Werkzeuge sind private Open-Source-Hilfsmittel. Die erzeugten IFC-Dateien und Berechnungen sind vor der Verwendung in der Planung oder Ausführung eigenverantwortlich durch den zuständigen Fachplaner auf Normkonformität und Richtigkeit zu prüfen.
+    </div>
+    <p>Quellcode &amp; Feedback auf <a href="https://github.com" target="_blank">GitHub</a> · Alle Dateien werden lokal im Browser verarbeitet (kein Upload auf Server).</p>
+  </footer>
+</div>
+
+<script>
+  // =========================================================================
+  // HIER DEINE TOOLS EINTRAGEN / ERGÄNZEN
+  // =========================================================================
+  const TOOLS = [
+    {
+      title: "Normschacht TED 13.41 (IFC4)",
+      category: "Normbauteile",
+      version: "v7.1",
+      description: "Parametrischer 3D-Generator für Normschächte (900/1100 längsgestellt) inkl. Rohranschluss, Bankett, 2D-Schnitten und IFC4-Export.",
+      path: "normbauteile/normschacht-ted-13-41.html"
+    },
+    {
+      title: "IFC Mesh Reducer",
+      category: "IFC Optimizer",
+      version: "v1.23",
+      description: "Reduziert die Dreiecksanzahl (Tessellation) komplexer IFC-Geometrien für flüssigere Modelle.",
+      path: "ifc-optimizer/ifc-mesh-reducer.html"
+    },
+    {
+      title: "Inspektion & Geodaten (Haltung)",
+      category: "Haltung",
+      version: "v1.8",
+      description: "Werkzeug zur Verknüpfung und Prüfung von Kanalhaltungs- und Inspektionsdaten.",
+      path: "haltung/inspektion-geodaten.html"
+    },
+    {
+      title: "Geodaten-Suche (Strasse & Quartier)",
+      category: "Geodaten",
+      version: "v0.4",
+      description: "Schnelle Abfrage und Zuordnung von Strassen- und Quartierinformationen.",
+      path: "geodaten-suche/strasse-quartier.html"
+    },
+    {
+      title: "IFC Property Editor (Raumstruktur)",
+      category: "Raumstruktur",
+      version: "v1.45",
+      description: "Bearbeiten und Ergänzen von alphanumerischen Eigenschaften (PropertySets) auf Raumebene.",
+      path: "raumstruktur/ifc-property-editor-raum.html"
+    }
+  ];
+  // =========================================================================
+
+  const grid = document.getElementById("toolsGrid");
+  const searchInput = document.getElementById("searchInput");
+  const filterContainer = document.getElementById("filterButtons");
+  const emptyState = document.getElementById("emptyState");
+
+  let activeCategory = "Alle";
+
+  // Kategorien automatisch aus der Liste erzeugen
+  const categories = ["Alle", ...new Set(TOOLS.map(t => t.category))];
+
+  function renderFilters() {
+    filterContainer.innerHTML = "";
+    categories.forEach(cat => {
+      const btn = document.createElement("button");
+      btn.className = "filter-btn" + (cat === activeCategory ? " active" : "");
+      btn.textContent = cat;
+      btn.onclick = () => {
+        activeCategory = cat;
+        renderFilters();
+        renderTools();
+      };
+      filterContainer.appendChild(btn);
+    });
+  }
+
+  function renderTools() {
+    const query = searchInput.value.toLowerCase().trim();
+    grid.innerHTML = "";
+
+    const filtered = TOOLS.filter(tool => {
+      const matchesCategory = activeCategory === "Alle" || tool.category === activeCategory;
+      const matchesSearch =
+        tool.title.toLowerCase().includes(query) ||
+        tool.description.toLowerCase().includes(query) ||
+        tool.category.toLowerCase().includes(query);
+      return matchesCategory && matchesSearch;
+    });
+
+    emptyState.style.display = filtered.length === 0 ? "block" : "none";
+
+    filtered.forEach(tool => {
+      const card = document.createElement("div");
+      card.className = "card";
+      card.innerHTML = `
+        <div>
+          <div class="card-header">
+            <span class="badge">${tool.category}</span>
+            <span class="version">${tool.version}</span>
+          </div>
+          <h2>${tool.title}</h2>
+          <p>${tool.description}</p>
+        </div>
+        <div class="card-footer">
+          <a href="${tool.path}" class="btn btn-primary">Tool öffnen</a>
+          <a href="${tool.path}" download class="btn btn-secondary" title="HTML-Datei lokal speichern">⬇ HTML</a>
+        </div>
+      `;
+      grid.appendChild(card);
+    });
+  }
+
+  searchInput.addEventListener("input", renderTools);
+  renderFilters();
+  renderTools();
+</script>
+
+</body>
+</html>
