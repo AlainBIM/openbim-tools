@@ -348,6 +348,10 @@
       margin-bottom: 8px;
     }
 
+    .header-controls { display: flex; align-items: center; gap: 8px; }
+    .language-toggle { display: flex; gap: 4px; }
+    .lang-btn { min-width: 42px; padding: 7px 9px; font-size: .78rem; }
+    .lang-btn.active { background: var(--accent); color: var(--accent-contrast, #fff); border-color: var(--accent); }
     .theme-toggle {
       width: 44px;
       height: 40px;
@@ -806,8 +810,14 @@
       <input type="file" id="fileInput" accept=".ifc" hidden>
       <div class="title-header">
         <h1>IFC Optimizer</h1>
-        <button id="themeToggle" class="theme-toggle" type="button" aria-label="Hellmodus aktivieren"
+        <div class="header-controls">
+          <div class="language-toggle" role="group" aria-label="Sprache">
+            <button id="langDE" type="button" class="lang-btn active" aria-pressed="true">de</button>
+            <button id="langEN" type="button" class="lang-btn" aria-pressed="false">en</button>
+          </div>
+          <button id="themeToggle" class="theme-toggle" type="button" aria-label="Hellmodus aktivieren"
           title="Hellmodus aktivieren" aria-pressed="true"><span id="themeIcon" aria-hidden="true">◑</span></button>
+        </div>
       </div>
       <div id="dropPrompt"><strong>IFC-Datei hier ablegen</strong> oder klicken zum Auswählen</div>
       <div class="loaded-meta" id="fileInfo" hidden></div>
@@ -7598,6 +7608,133 @@ self.onmessage = async event => {
       if (elements.length) { setCtx('stExport'); setStatus(`Exportziel: ${$('exportSchema').value}`); }
     };
   </script>
+
+  <script>
+  (() => {
+    const translations = {
+      'IFC-Datei hier ablegen':'Drop IFC file here','oder klicken zum Auswählen':'or click to browse',
+      'Geometrie-Analyse':'Geometry analysis','Noch keine Analyse vorhanden':'No analysis available yet',
+      'Allgemein':'General','Instanzen gemeinsam bearbeiten':'Process instances together',
+      'Identische Geometrien instanziieren':'Instance identical geometries','Punkte 1 mm & STEP deduplizieren':'Deduplicate points (1 mm) & STEP data',
+      'Mehrteilige Meshes zerlegen':'Split multi-part meshes','Primitiv-Erkennung':'Primitive detection',
+      'Tol. max (% Grösse)':'Max. tolerance (% size)','Min. Mass (% Grösse)':'Min. dimension (% size)',
+      'Aktiv':'Enabled','Überspringen':'Skip','Boxen erkennen':'Detect boxes','Hohlboxen erkennen':'Detect hollow boxes',
+      'Zylinder erkennen':'Detect cylinders','Hohlzylinder erkennen':'Detect hollow cylinders','Kegel erkennen':'Detect cones',
+      'Extrusionen erkennen':'Detect extrusions','Bögen erkennen':'Detect bends','Rotationskörper erkennen':'Detect revolved solids',
+      'Wand 0':'Zero-thickness wall','Wand (mm)':'Wall (mm)','Flächentol. (%)':'Surface tolerance (%)',
+      'Kegel / Kegelstumpf':'Cone / truncated cone','Min. Winkel (°)':'Min. angle (°)','Min. Krümmung (% Ø)':'Min. curvature (% Ø)',
+      'Max. Vertices':'Max. vertices','Zeitlimit (ms)':'Time limit (ms)','Rotationskörper (360°)':'Revolved solid (360°)',
+      'Zusammenschweissen':'Weld together','Ab Items':'From items','Restmesh':'Remaining mesh',
+      'Schwellenwert':'Threshold','(min. Dreiecke)':'(min. triangles)','Aggressivität':'Aggressiveness','(Ziel %)':'(target %)',
+      'Max. Fehler (rel.)':'Max. error (rel.)','Nur ersetzen, wenn Datei kleiner wird':'Only replace if file gets smaller',
+      'Vorschlag neu berechnen':'Recalculate suggestion','Restmesh dezimieren':'Decimate remaining mesh','Abbrechen':'Cancel',
+      'Geometrie-Iterationen':'Geometry iterations','Toleranz-Faktor':'Tolerance factor','Nächste Iteration':'Next iteration',
+      'Ergebnis & Export':'Result & export','Export-Schema':'Export schema','IFC exportieren':'Export IFC',
+      'Dreiecke':'Triangles','Dateigröße (Schätzung)':'File size (estimate)','Parametrische Geometrien':'Parametric geometries',
+      'Schema / Einheit':'Schema / unit','3D-Vorschau: Vorher / Nachher':'3D preview: before / after',
+      'Vorschau einklappen':'Collapse preview','Wireframe':'Wireframe','Gesamtmodell zeigen':'Show entire model',
+      'Vorher:':'Before:','Nachher:':'After:','Elemente (Klick auf Zeile = 3D-Fokus)':'Elements (click row = 3D focus)',
+      'Vorgeschlagene wählen':'Select suggested','Keine wählen':'Select none','Alle Elemente auswählen':'Select all elements',
+      'Auswahl filtern':'Filter selection','Gewählt':'Selected','Nicht gewählt':'Not selected','Alle':'All','Filtern':'Filter',
+      'IFC-Typ':'IFC type','Geo-Typ':'Geometry type','Parameter':'Parameters','Ersatz':'Replacement','Iteration':'Iteration',
+      'Name':'Name','Vorher':'Before','Nachher':'After','ID filtern':'Filter ID','IFC-Typ filtern':'Filter IFC type',
+      'Geo-Typ filtern':'Filter geometry type','Ersatz filtern':'Filter replacement','Iteration filtern':'Filter iteration',
+      'Name filtern':'Filter name','Dreiecke vorher filtern':'Filter triangles before','Ziel-Prozent filtern':'Filter target percentage',
+      'Dreiecke nachher filtern':'Filter triangles after','Hellmodus aktivieren':'Enable light mode','Dunkelmodus aktivieren':'Enable dark mode',
+      'Box':'Box','Hohlbox':'Hollow box','Zylinder':'Cylinder','Hohlzylinder':'Hollow cylinder','Kegel':'Cone',
+      'Extrusion':'Extrusion','Bogen':'Bend','Rotationskörper':'Revolved solid','Brep → TriangulatedFaceSet':'Brep → TriangulatedFaceSet'
+    };
+    const attrs = ['title','aria-label','placeholder'];
+    let language = 'de';
+    const original = new WeakMap();
+    const translateValue = value => {
+      if (language === 'de') return value;
+      if (translations[value]) return translations[value];
+      let out = value;
+      for (const [de,en] of Object.entries(translations)) {
+        if (de.length > 3 && out.includes(de)) out = out.split(de).join(en);
+      }
+      return out;
+    };
+    function translateNode(node) {
+      if (node.nodeType === Node.TEXT_NODE) {
+        if (!original.has(node)) original.set(node, node.nodeValue);
+        const source = original.get(node);
+        const result = translateValue(source);
+        if (node.nodeValue !== result) node.nodeValue = result;
+      } else if (node.nodeType === Node.ELEMENT_NODE) {
+        for (const attr of attrs) if (node.hasAttribute(attr)) {
+          const dsKey = 'i18n' + attr.replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+          if (!node.dataset[dsKey]) node.dataset[dsKey] = node.getAttribute(attr);
+          const source = node.dataset[dsKey];
+          const value = translateValue(source);
+          if (node.getAttribute(attr) !== value) node.setAttribute(attr, value);
+        }
+        for (const child of node.childNodes) translateNode(child);
+      }
+    }
+    function setLanguage(next) {
+      language = next;
+      document.documentElement.lang = next;
+      translateNode(document.body);
+      document.getElementById('langDE').classList.toggle('active', next === 'de');
+      document.getElementById('langEN').classList.toggle('active', next === 'en');
+      document.getElementById('langDE').setAttribute('aria-pressed', String(next === 'de'));
+      document.getElementById('langEN').setAttribute('aria-pressed', String(next === 'en'));
+      const theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+      const action = next === 'de' ? (theme === 'light' ? 'Hellmodus' : 'Dunkelmodus') : (theme === 'light' ? 'Enable light mode' : 'Enable dark mode');
+      const toggle = document.getElementById('themeToggle');
+      toggle.title = action; toggle.setAttribute('aria-label', action);
+      document.querySelector('.language-toggle').setAttribute('aria-label', next === 'de' ? 'Sprache' : 'Language');
+    }
+    function initLanguageControls() {
+      const controls = document.querySelector('.header-controls');
+      const deButton = document.getElementById('langDE');
+      const enButton = document.getElementById('langEN');
+      const themeButton = document.getElementById('themeToggle');
+      if (!controls || !deButton || !enButton || !themeButton) return;
+
+      controls.addEventListener('click', event => event.stopPropagation());
+      deButton.addEventListener('click', event => {
+        event.preventDefault();
+        event.stopPropagation();
+        setLanguage('de');
+        const u = new URL(location);
+        u.searchParams.set('lang', 'de');
+        history.replaceState(null, '', u);
+      });
+      enButton.addEventListener('click', event => {
+        event.preventDefault();
+        event.stopPropagation();
+        setLanguage('en');
+        const u = new URL(location);
+        u.searchParams.set('lang', 'en');
+        history.replaceState(null, '', u);
+      });
+      themeButton.addEventListener('click', event => {
+        event.stopPropagation();
+        const dark = document.documentElement.dataset.theme === 'dark';
+        const action = language === 'de'
+          ? (dark ? 'Hellmodus aktivieren' : 'Dunkelmodus aktivieren')
+          : (dark ? 'Enable light mode' : 'Enable dark mode');
+        themeButton.title = action;
+        themeButton.setAttribute('aria-label', action);
+      });
+
+      const param = (new URLSearchParams(location.search).get('lang') || '').toLowerCase();
+      setLanguage(param === 'en' ? 'en' : 'de');
+      new MutationObserver(records => records.forEach(record => {
+        if (record.type === 'childList') record.addedNodes.forEach(translateNode);
+        else if (record.type === 'characterData') translateNode(record.target);
+      })).observe(document.body, {subtree:true, childList:true, characterData:true});
+    }
+
+    // This script is placed after all relevant markup. Bind immediately;
+    // waiting for DOMContentLoaded can be delayed by the external module imports.
+    initLanguageControls();
+  })();
+  </script>
+
 </body>
 
 </html>
