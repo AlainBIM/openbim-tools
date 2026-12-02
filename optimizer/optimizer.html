@@ -37,15 +37,15 @@
     }
 
     :root[data-theme="dark"] {
-      --bg: #0f172a;
-      --card: #1e293b;
+      --bg: #000000;
+      --card: #0e0d16;
       --surface: #172033;
       --border: #475569;
       --color-text: #f1f5f9;
       --text: var(--color-text);
       --muted: #cbd5e1;
       --accent: red;
-      --accent-contrast: #01001d;
+      --accent-contrast: white;
       --accent-soft: rgba(255, 0, 0, 0.18);
       --color-background-trans-white: rgba(15, 23, 42, 0.88);
     }
@@ -264,7 +264,7 @@
 
     button.iteration {
       background: var(--color-akzent-Kobaltblau40);
-      color: #01001d;
+      color: white;
       border-color: var(--color-akzent-Kobaltblau40);
     }
 
@@ -545,6 +545,11 @@
     .badge.cylinder {
       border-color: #1a40d9;
       color: #1a40d9;
+    }
+
+    .badge.hbox {
+      border-color: #f2b34d;
+      color: #f2b34d;
     }
 
     .badge.hollow {
@@ -850,14 +855,17 @@
 
       <details class="grp" id="primitiveSection" open>
         <summary>Primitiv-Erkennung (1 <span class="badge box">Box</span> · 2 <span
-            class="badge cylinder">Zylinder</span> · 3 <span class="badge hollow">Hohlzylinder</span> · 4 <span
-            class="badge cone">Kegel</span> · 5 <span class="badge prism">Extrusion</span> · 6 <span
-            class="badge bend">Bogen</span> · 7 <span class="badge revolve">Rotationskörper</span>)</summary>
+            class="badge hbox">Hohlbox</span> · 3 <span class="badge cylinder">Zylinder</span> · 4 <span class="badge hollow">Hohlzylinder</span> · 5 <span
+            class="badge cone">Kegel</span> · 6 <span class="badge prism">Extrusion</span> · 7 <span
+            class="badge bend">Bogen</span> · 8 <span class="badge revolve">Rotationskörper</span>)</summary>
         <div class="card row between">
           <div class="row">
             <strong class="pt">1 · <span class="badge box">Box</span></strong>
-            <label>Basis-Tol. (% Grösse)
+            <label>Tol. max (% Grösse)
               <input type="number" id="boxTol" value="1" min="0.1" max="20" step="0.5">
+            </label>
+            <label title="Untergrenze: kleinste zulässige Wandstärke / Ausdehnung / Radius in Prozent der Teilgrösse. Wird bei weiteren Iterationen gesenkt.">Min. Mass (% Grösse)
+              <input type="number" id="boxMin" value="2" min="0.05" max="50" step="0.5">
             </label>
             <label class="inline pt">
               <input type="checkbox" id="chkBox" checked>
@@ -873,9 +881,43 @@
 
         <div class="card row between">
           <div class="row">
-            <strong class="pt">2 · <span class="badge cylinder">Zylinder</span></strong>
-            <label>Basis-Tol. (% Grösse)
+            <strong class="pt">2 · <span class="badge hbox">Hohlbox</span></strong>
+            <label title="Wandstärke muss grösser als die Tol. max sein. Für sehr dünne Wände Tol. senken.">Tol. max (% Grösse)
+              <input type="number" id="hboxTol" value="1" min="0.1" max="20" step="0.5">
+            </label>
+            <label title="Untergrenze: kleinste zulässige Wandstärke / Ausdehnung / Radius in Prozent der Teilgrösse. Wird bei weiteren Iterationen gesenkt.">Min. Mass (% Grösse)
+              <input type="number" id="hboxMin" value="1" min="0.05" max="50" step="0.5">
+            </label>
+            <label class="inline pt" title="Reine Flächen-Rohre ohne Wandstärke (nur Oberfläche, an beiden Enden offen) erkennen und als Hohlbox mit Ersatz-Wand nach innen ausgeben.">
+              <input type="checkbox" id="chkHboxThin" checked>
+              Wand 0
+            </label>
+            <label title="Ersatz-Wandstärke in mm, wächst von der erkannten Fläche nach innen.">Wand (mm)
+              <input type="number" id="hboxThin" value="1" min="0.01" max="100" step="0.5">
+            </label>
+            <label title="Erlaubte relative Flächenabweichung der Wand- und Bodenflächen.">Flächentol. (%)
+              <input type="number" id="hboxRel" value="3" min="1" max="40" step="1">
+            </label>
+            <label class="inline pt">
+              <input type="checkbox" id="chkHbox" checked>
+              Aktiv
+            </label>
+          </div>
+          <div class="row">
+            <span class="status" id="hboxInfo"></span>
+            <button class="skipStageBtn" type="button" data-stage-skip hidden>Überspringen</button>
+            <button id="btnHbox" class="stageBtn" disabled>Hohlboxen erkennen</button>
+          </div>
+        </div>
+
+        <div class="card row between">
+          <div class="row">
+            <strong class="pt">3 · <span class="badge cylinder">Zylinder</span></strong>
+            <label>Tol. max (% Grösse)
               <input type="number" id="cylTol" value="1" min="0.1" max="20" step="0.5">
+            </label>
+            <label title="Untergrenze: kleinste zulässige Wandstärke / Ausdehnung / Radius in Prozent der Teilgrösse. Wird bei weiteren Iterationen gesenkt.">Min. Mass (% Grösse)
+              <input type="number" id="cylMin" value="2" min="0.05" max="50" step="0.5">
             </label>
             <label
               title="Erlaubte relative Flächenabweichung bei Deckel- und Mantelflächen (höhere Werte erkennen gröber facettierte Rohre).">Flächentol.
@@ -896,9 +938,19 @@
 
         <div class="card row between">
           <div class="row">
-            <strong class="pt">3 · <span class="badge hollow">Hohlzylinder</span></strong>
-            <label>Basis-Tol. (% Grösse)
+            <strong class="pt">4 · <span class="badge hollow">Hohlzylinder</span></strong>
+            <label>Tol. max (% Grösse)
               <input type="number" id="hollowTol" value="1" min="0.1" max="20" step="0.5">
+            </label>
+            <label title="Untergrenze: kleinste zulässige Wandstärke / Ausdehnung / Radius in Prozent der Teilgrösse. Wird bei weiteren Iterationen gesenkt.">Min. Mass (% Grösse)
+              <input type="number" id="hollowMin" value="2" min="0.05" max="50" step="0.5">
+            </label>
+            <label class="inline pt" title="Reine Flächen-Rohre ohne Wandstärke (nur Oberfläche, an beiden Enden offen) erkennen und als Hohlzylinder mit Ersatz-Wand nach innen ausgeben.">
+              <input type="checkbox" id="chkHollowThin" checked>
+              Wand 0
+            </label>
+            <label title="Ersatz-Wandstärke in mm, wächst von der erkannten Fläche nach innen.">Wand (mm)
+              <input type="number" id="hollowThin" value="1" min="0.01" max="100" step="0.5">
             </label>
             <label title="Erlaubte relative Flächenabweichung bei Deckel- und Mantelflächen.">Flächentol. (%)
               <input type="number" id="hollowRel" value="8" min="1" max="40" step="1">
@@ -917,11 +969,14 @@
 
         <div class="card row between">
           <div class="row">
-            <strong class="pt">4 · <span class="badge cone">Kegel / Kegelstumpf</span></strong>
+            <strong class="pt">5 · <span class="badge cone">Kegel / Kegelstumpf</span></strong>
             <label
-              title="Maximale Abweichung in % der kleinsten Ausdehnung des Teils. Gilt auch für Mindestgrössen-Prüfungen (2·Tol).">Basis-Tol.
+              title="Maximale Abweichung in % der kleinsten Ausdehnung des Teils. Gilt auch für Mindestgrössen-Prüfungen (2·Tol).">Tol. max
               (% Grösse)
               <input type="number" id="coneTol" value="1" min="0.1" max="20" step="0.5">
+            </label>
+            <label title="Untergrenze: kleinste zulässige Wandstärke / Ausdehnung / Radius in Prozent der Teilgrösse. Wird bei weiteren Iterationen gesenkt.">Min. Mass (% Grösse)
+              <input type="number" id="coneMin" value="2" min="0.05" max="50" step="0.5">
             </label>
             <label title="Erlaubte relative Abweichung der Gesamtoberfläche.">Flächentol. (%)
               <input type="number" id="coneRel" value="8" min="1" max="40" step="1">
@@ -940,9 +995,12 @@
 
         <div class="card row between">
           <div class="row">
-            <strong class="pt">5 · <span class="badge prism">Extrusion</span></strong>
-            <label>Basis-Tol. (% Grösse)
+            <strong class="pt">6 · <span class="badge prism">Extrusion</span></strong>
+            <label>Tol. max (% Grösse)
               <input type="number" id="prismTol" value="1" min="0.1" max="20" step="0.5">
+            </label>
+            <label title="Untergrenze: kleinste zulässige Wandstärke / Ausdehnung / Radius in Prozent der Teilgrösse. Wird bei weiteren Iterationen gesenkt.">Min. Mass (% Grösse)
+              <input type="number" id="prismMin" value="2" min="0.05" max="50" step="0.5">
             </label>
             <label class="inline pt">
               <input type="checkbox" id="chkPrism" checked>
@@ -958,13 +1016,13 @@
 
         <div class="card row between">
           <div class="row">
-            <strong class="pt">6 · <span class="badge bend">Bogen</span></strong>
+            <strong class="pt">7 · <span class="badge bend">Bogen</span></strong>
             <label
               title="Kleinster Bogenwinkel, der noch erkannt wird. Der gemessene Winkel wird unverändert übernommen.">Min.
               Winkel (°)
               <input type="number" id="bendTolInput" value="10" min="3" max="90" step="1">
             </label>
-            <label>Basis-Tol. (% Grösse)
+            <label>Tol. max (% Grösse)
               <input type="number" id="bendTolRel" value="1.5" min="0.1" max="20" step="0.5">
             </label>
             <label
@@ -995,11 +1053,14 @@
 
         <div class="card row between">
           <div class="row">
-            <strong class="pt">7 · <span class="badge revolve">Rotationskörper (360°)</span></strong>
+            <strong class="pt">8 · <span class="badge revolve">Rotationskörper (360°)</span></strong>
             <label
-              title="Maximale Abweichung in % der kleinsten Ausdehnung des Teils. Gilt auch für Mindestgrössen-Prüfungen (2·Tol).">Basis-Tol.
+              title="Maximale Abweichung in % der kleinsten Ausdehnung des Teils. Gilt auch für Mindestgrössen-Prüfungen (2·Tol).">Tol. max
               (% Grösse)
               <input type="number" id="revTol" value="1" min="0.1" max="20" step="0.5">
+            </label>
+            <label title="Untergrenze: kleinste zulässige Wandstärke / Ausdehnung / Radius in Prozent der Teilgrösse. Wird bei weiteren Iterationen gesenkt.">Min. Mass (% Grösse)
+              <input type="number" id="revMin" value="2" min="0.05" max="50" step="0.5">
             </label>
             <label title="Erlaubte relative Abweichung der Gesamtoberfläche.">Flächentol. (%)
               <input type="number" id="revRel" value="10" min="1" max="40" step="1">
@@ -1019,7 +1080,7 @@
 
       <div class="card row between">
         <div class="row">
-          <strong class="pt">8 · Zusammenschweissen</strong>
+          <strong class="pt">9 · Zusammenschweissen</strong>
           <label
             title="Elemente mit mindestens so vielen verbleibenden Mesh-Items (nach Primitiv-Erkennung) werden pro Farbe/Style zu einem Mesh verschweisst. Instanzen, Mapped Items und parametrische Elemente bleiben unverändert.">Ab
             Items
@@ -1038,7 +1099,7 @@
 
       <div class="card row between" id="restCard">
         <div class="row">
-          <strong class="pt">9 · Restmesh</strong>
+          <strong class="pt">10 · Restmesh</strong>
           <label
             title="Elemente bzw. Instanz-Geometrien mit mindestens so vielen Dreiecken werden automatisch zur Decimation vorgeschlagen.">Schwellenwert
             (min. Dreiecke)
@@ -1089,6 +1150,8 @@
         <div class="row">
           <span class="status" id="roundInfo"></span>
           <button id="btnRound" class="iteration" disabled>Nächste Iteration</button>
+          <button id="btnReset" type="button" disabled
+            title="Primitiv-Ersetzungen entfernen und auf Runde 0 zurücksetzen. Mesh-Dezimierungen bleiben erhalten.">Reset</button>
         </div>
       </div>
 
@@ -1510,12 +1573,6 @@ self.onmessage = async event => {
       self.postMessage({ id, type: 'result', result: true });
     } else if (command === 'load') {
       await loadModel(id, file);
-    } else if (command === 'saveModel') {
-      if (modelID === null) throw new Error('Kein IFC-Modell geladen.');
-      ifcApi.SaveModelToCallback(modelID, chunk => {
-        self.postMessage({ id, type: 'chunk', chunk }, [chunk.buffer]);
-      });
-      self.postMessage({ id, type: 'result', result: true });
     } else {
       throw new Error(`Unbekannter Worker-Befehl: ${command}`);
     }
@@ -1552,10 +1609,10 @@ self.onmessage = async event => {
     let viewFilter = null;
     let roundNo = 0, roundMult = 1, primGen = 0, roundRemain = 0, isBusy = false;
     dimAll();
-    const ORDER_TIP = 'Reihenfolge der Erkennung: 1 Box, 2 Zylinder, 3 Hohlzylinder, 4 Kegel, 5 Extrusion, 6 Bogen, 7 Rotationskörper. Jede Form wird nur auf Meshes angewendet, die von den vorherigen Formen nicht erkannt wurden.';
-    const TOL_TIP = 'Basiswert für Iteration 1 (streng); weitere Iterationen lockern ihn um den Iterationsfaktor. Maximale Abweichung in % der kleinsten Ausdehnung des Teils (z. B. Rohrdurchmesser oder Blechdicke). Gilt auch für Mindestgrössen-Prüfungen (2·Tol). Passt sich DN15 bis DN1000 an.';
-    for (const id of ['chkBox', 'chkCyl', 'chkHollow', 'chkCone', 'chkPrism', 'chkDetectBends', 'chkRev']) $(id).closest('label').title = ORDER_TIP + (id === 'chkDetectBends' ? ' Bogen-Erkennung ist rechenintensiv.' : '');
-    for (const id of ['boxTol', 'cylTol', 'hollowTol', 'prismTol', 'bendTolRel']) $(id).closest('label').title = TOL_TIP;
+    const ORDER_TIP = 'Reihenfolge der Erkennung: 1 Box, 2 Hohlbox, 3 Zylinder, 4 Hohlzylinder, 5 Kegel, 6 Extrusion, 7 Bogen, 8 Rotationskörper. Jede Form wird nur auf Meshes angewendet, die von den vorherigen Formen nicht erkannt wurden.';
+    const TOL_TIP = 'Basiswert für Iteration 1 (streng); weitere Iterationen erhöhen ihn um den Iterationsfaktor. Obergrenze: maximale Abweichung in % der kleinsten Ausdehnung des Teils (z. B. Rohrdurchmesser oder Blechdicke). Die Untergrenze (Min. Mass) wird separat eingestellt und bei Iterationen gesenkt. Passt sich DN15 bis DN1000 an.';
+    for (const id of ['chkBox', 'chkHbox', 'chkCyl', 'chkHollow', 'chkCone', 'chkPrism', 'chkDetectBends', 'chkRev']) $(id).closest('label').title = ORDER_TIP + (id === 'chkDetectBends' ? ' Bogen-Erkennung ist rechenintensiv.' : '');
+    for (const id of ['boxTol', 'hboxTol', 'cylTol', 'hollowTol', 'prismTol', 'bendTolRel']) $(id).closest('label').title = TOL_TIP;
 
     const renderTypeSummary = (byType, totalTypeBytes) => {
       const top = [...byType.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8);
@@ -1629,18 +1686,29 @@ self.onmessage = async event => {
     }
 
     async function saveModelEntities(onProgress) {
+      if (!sourceFile) throw new Error('Keine Quelldatei für die STEP-Serialisierung verfügbar.');
       const decoder = new TextDecoder();
       const parser = createStepEntityParser();
       let byteLength = 0;
-      await requestIfcWorker('saveModel', {}, onProgress, chunk => {
+      let lastProgress = 0;
+      const chunkSize = 4 * 1024 * 1024;
+      onProgress?.('STEP-Datei wird direkt aus der Quelldatei gelesen...');
+      for (let offset = 0; offset < sourceFile.size; offset += chunkSize) {
+        const chunk = new Uint8Array(await sourceFile.slice(offset, offset + chunkSize).arrayBuffer());
         byteLength += chunk.byteLength;
         parser.push(decoder.decode(chunk, { stream: true }));
-      });
+        if (byteLength - lastProgress >= 32 * 1024 * 1024) {
+          onProgress?.(`STEP-Datei wird gelesen: ${mb(byteLength)} / ${mb(sourceFile.size)} MB`);
+          lastProgress = byteLength;
+          await tick();
+        }
+      }
       parser.push(decoder.decode());
       return { ...parser.finish(), byteLength };
     }
 
     let fileSize = 0;
+    let sourceFile = null;
     let fileName = 'model.ifc';
     let schemaName = 'IFC4';
     let unitScale = 1.0;
@@ -1850,7 +1918,7 @@ self.onmessage = async event => {
       return [(minX + maxX) * 0.5, (minY + maxY) * 0.5, (minZ + maxZ) * 0.5];
     }
 
-    const KIND_COL = { hollow: [0.55, 0.82, 1.0], box: [1.0, 0.55, 0.1], cylinder: [0.1, 0.25, 0.85], prism: [0.9, 0.25, 0.25], bend: [0.2, 0.75, 0.35], cone: [0.85, 0.3, 0.9], revolve: [0.95, 0.85, 0.18] };
+    const KIND_COL = { hollow: [0.55, 0.82, 1.0], hbox: [0.95, 0.7, 0.3], box: [1.0, 0.55, 0.1], cylinder: [0.1, 0.25, 0.85], prism: [0.9, 0.25, 0.25], bend: [0.2, 0.75, 0.35], cone: [0.85, 0.3, 0.9], revolve: [0.95, 0.85, 0.18] };
 
     let hoverRanges = [];
     function paintRanges(geo, ranges, col) {
@@ -1883,9 +1951,10 @@ self.onmessage = async event => {
     let pickedItem = null;
     let hl = null;
     const HL_COL = [1.0, 0.85, 0.1];
+    const VIEW_BASE_COL = [0.82, 0.82, 0.82];
     function buildMergedGeometry(targetElements, useDecimated, origin) {
       const [ox, oy, oz] = origin;
-      const tintOn = useDecimated && $('chkTintPrims').checked;
+      const tintOn = $('chkTintPrims').checked;
       let totalVerts = 0, totalIdx = 0;
       for (const el of targetElements) {
         if (useDecimated && (el.decimatedParts || el.instParts)) {
@@ -1947,9 +2016,12 @@ self.onmessage = async event => {
             const pLen = sm.verts.length / 6;
             const isHl = hl && hl.id === el.expressID && hl.set.has(si);
             rng(el.expressID, si, vOff, pLen);
-            const cr = isHl ? HL_COL[0] : sm.color ? sm.color.x : 0.75;
-            const cg = isHl ? HL_COL[1] : sm.color ? sm.color.y : 0.78;
-            const cb = isHl ? HL_COL[2] : sm.color ? sm.color.z : 0.82;
+            const gi = viaGi(el) ? instGids.get(sm.gid) : null;
+            const prim = (el.primSub && el.primSub[si]) || (gi && (gi.prim || (gi.mprims && gi.mprims[0])));
+            const tc = isHl ? HL_COL : tintOn && prim ? KIND_COL[prim.kind] : null;
+            const cr = tc ? tc[0] : VIEW_BASE_COL[0];
+            const cg = tc ? tc[1] : VIEW_BASE_COL[1];
+            const cb = tc ? tc[2] : VIEW_BASE_COL[2];
             for (let i = 0; i < pLen; i++) {
               const o = i * 6;
               const vx = sm.verts[o], vy = sm.verts[o + 1], vz = sm.verts[o + 2];
@@ -2076,11 +2148,12 @@ self.onmessage = async event => {
       dimAll();
       roundNo = 0; roundMult = 1; roundRemain = 0; updateRoundUI();
       $('prog').hidden = false;
-      document.querySelectorAll('.stageBtn,#btnRound,#btnApply,#btnSuggest,#btnExport').forEach(x => { x.disabled = true; });
+      document.querySelectorAll('.stageBtn,#btnRound,#btnReset,#btnApply,#btnSuggest,#btnExport').forEach(x => { x.disabled = true; });
       try { await loadFile0(file); }
       catch (e) {
         console.error(e);
         elements = [];
+        sourceFile = null;
         setStatus('Fehler beim Laden: ' + (e.message || e));
         $('dropZone').classList.remove('loaded');
         $('dropZone').classList.add('pending');
@@ -2098,6 +2171,7 @@ self.onmessage = async event => {
       $('fileInfo').textContent = `${file.name} — ${(file.size / 1048576).toFixed(2)} MB — Analyse der Geometrie läuft`;
       tLoad = performance.now();
       fileName = file.name;
+      sourceFile = file;
       focusedElementId = null;
       document.querySelectorAll('[data-table-filter]').forEach(i => { i.value = ''; });
       viewFilter = null;
@@ -2137,6 +2211,7 @@ self.onmessage = async event => {
       }
       $('btnSuggest').disabled = elements.length === 0;
       $('btnApply').disabled = elements.length === 0;
+      $('btnReset').disabled = elements.length === 0;
       $('btnSelectSuggested').disabled = elements.length === 0;
       $('btnSelectNone').disabled = elements.length === 0;
       document.querySelectorAll('.stageBtn').forEach(x => { x.disabled = elements.length === 0; });
@@ -2176,7 +2251,7 @@ self.onmessage = async event => {
       'IFCFACEBASEDSURFACEMODEL', 'IFCSHELLBASEDSURFACEMODEL', 'IFCCONNECTEDFACESET', 'IFCOPENSHELL', 'IFCCLOSEDSHELL']);
     const CONVERTIBLE = /^(FACETEDBREP|FACETEDBREPWITHVOIDS|FACEBASEDSURFACEMODEL|SHELLBASEDSURFACEMODEL|CONNECTEDFACESET|OPENSHELL|CLOSEDSHELL|Brep|SurfaceModel)$/i;
     const isConvertible = el => CONVERTIBLE.test(el.geoKind);
-    const PRIM_LABEL = { merge: 'Zusammenschweissen', box: 'Box', cylinder: 'Zylinder', hollow: 'Hohlzyl.', prism: 'Extrusion', bend: 'Rohrbogen', cone: 'Kegel', revolve: 'Rotationskörper' };
+    const PRIM_LABEL = { merge: 'Zusammenschweissen', box: 'Box', hbox: 'Hohlbox', cylinder: 'Zylinder', hollow: 'Hohlzyl.', prism: 'Extrusion', bend: 'Rohrbogen', cone: 'Kegel', revolve: 'Rotationskörper' };
 
     function vNorm(a) {
       const l = Math.hypot(a[0], a[1], a[2]);
@@ -2472,6 +2547,158 @@ self.onmessage = async event => {
       return null;
     }
 
+    function makeHollowBoxMesh(prim, center, color) {
+      const { loc, refDir: u, axis: w, dx, dy, dz, cav, touch } = prim;
+      const v = vCross(w, u);
+      const lo = [-dx / 2, -dy / 2, 0], hi = [dx / 2, dy / 2, dz];
+      const cl = [cav[0], cav[2], cav[4]], ch = [cav[1], cav[3], cav[5]];
+      const pos = [], idx = [];
+      const rect = (n, s, pn, a0, a1, b0, b1) => {
+        if (a1 - a0 < 1e-12 || b1 - b0 < 1e-12) return;
+        const a = (n + 1) % 3, b = (n + 2) % 3, base = pos.length / 3;
+        for (const [x, y] of [[a0, b0], [a1, b0], [a1, b1], [a0, b1]]) {
+          const L = [0, 0, 0]; L[n] = pn; L[a] = x; L[b] = y;
+          pos.push(loc[0] + L[0] * u[0] + L[1] * v[0] + L[2] * w[0], loc[1] + L[0] * u[1] + L[1] * v[1] + L[2] * w[1], loc[2] + L[0] * u[2] + L[1] * v[2] + L[2] * w[2]);
+        }
+        if (s > 0) idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+        else idx.push(base, base + 2, base + 1, base, base + 3, base + 2);
+      };
+      for (let n = 0; n < 3; n++) {
+        const a = (n + 1) % 3, b = (n + 2) % 3;
+        for (let side = 0; side < 2; side++) {
+          const s = side ? 1 : -1, pn = side ? hi[n] : lo[n];
+          if (!touch[n * 2 + side]) {
+            rect(n, s, pn, lo[a], hi[a], lo[b], hi[b]);
+            rect(n, -s, side ? ch[n] : cl[n], cl[a], ch[a], cl[b], ch[b]);
+          } else {
+            rect(n, s, pn, lo[a], hi[a], lo[b], cl[b]);
+            rect(n, s, pn, lo[a], hi[a], ch[b], hi[b]);
+            rect(n, s, pn, lo[a], cl[a], cl[b], ch[b]);
+            rect(n, s, pn, ch[a], hi[a], cl[b], ch[b]);
+          }
+        }
+      }
+      return { positions: new Float32Array(pos), indices: new Uint32Array(idx), center, color, kind: 'hbox' };
+    }
+
+    function detectHollowBox(p, indices, tNorm, tArea, tValid, nT, clusters, tol, rel, minS, ox, oy, oz) {
+      const a0 = clusters[0].dir, c1 = clusters[1].dir, d01 = vDot(a0, c1);
+      if (Math.abs(d01) >= 0.08) return null;
+      const b0 = vNorm([c1[0] - d01 * a0[0], c1[1] - d01 * a0[1], c1[2] - d01 * a0[2]]);
+      const e0 = vNorm(vCross(a0, b0));
+      if (Math.abs(vDot(e0, clusters[2].dir)) <= 0.992) return null;
+      const tryFrame = (u, v, w) => {
+        const ax = [u, v, w];
+        const mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
+        for (let i = 0; i < p.length; i += 3) for (let n = 0; n < 3; n++) {
+          const q = p[i] * ax[n][0] + p[i + 1] * ax[n][1] + p[i + 2] * ax[n][2];
+          if (q < mn[n]) mn[n] = q; if (q > mx[n]) mx[n] = q;
+        }
+        const dim = [mx[0] - mn[0], mx[1] - mn[1], mx[2] - mn[2]];
+        if (dim[0] <= minS || dim[1] <= minS || dim[2] <= minS) return null;
+        const gt = 0.5 * tol;
+        const proj = (o, n) => p[o] * ax[n][0] + p[o + 1] * ax[n][1] + p[o + 2] * ax[n][2];
+        const groups = [[], [], []];
+        for (let t = 0; t < nT; t++) {
+          if (!tValid[t]) continue;
+          let n = -1, sg = 0;
+          for (let k = 0; k < 3; k++) {
+            const d = tNorm[t * 3] * ax[k][0] + tNorm[t * 3 + 1] * ax[k][1] + tNorm[t * 3 + 2] * ax[k][2];
+            if (Math.abs(d) > 0.98) { n = k; sg = d > 0 ? 1 : -1; break; }
+          }
+          if (n < 0) return null;
+          const o0 = indices[t * 3] * 3, o1 = indices[t * 3 + 1] * 3, o2 = indices[t * 3 + 2] * 3;
+          const q0 = proj(o0, n), q1 = proj(o1, n), q2 = proj(o2, n);
+          if (Math.max(q0, q1, q2) - Math.min(q0, q1, q2) > tol) return null;
+          const pn = (q0 + q1 + q2) / 3;
+          let g = groups[n].find(g => g.s === sg && Math.abs(g.pos - pn) <= gt);
+          if (!g) { g = { pos: pn, s: sg, area: 0, cnt: 0, tris: [] }; groups[n].push(g); }
+          g.pos = (g.pos * g.cnt + pn) / (g.cnt + 1); g.cnt++; g.area += tArea[t]; g.tris.push(t);
+        }
+        const G = [];
+        for (let n = 0; n < 3; n++) {
+          const outMin = [], outMax = [], inP = [], inM = [];
+          for (const g of groups[n]) {
+            if (g.s < 0 && Math.abs(g.pos - mn[n]) <= tol) outMin.push(g);
+            else if (g.s > 0 && Math.abs(g.pos - mx[n]) <= tol) outMax.push(g);
+            else if (g.s > 0) inP.push(g); else inM.push(g);
+          }
+          if (!outMin.length || !outMax.length) return null;
+          if (n < 2 && (inP.length !== 1 || inM.length !== 1)) return null;
+          if (n === 2 && (inP.length || inM.length)) return null;
+          G.push({ outMin, outMax, inP, inM });
+        }
+        const c0 = [G[0].inP[0].pos, G[1].inP[0].pos, mn[2]], c1v = [G[0].inM[0].pos, G[1].inM[0].pos, mx[2]];
+        if (c1v[0] - c0[0] <= minS || c1v[1] - c0[1] <= minS) return null;
+        const wall = Math.min(c0[0] - mn[0], mx[0] - c1v[0], c0[1] - mn[1], mx[1] - c1v[1]);
+        if (wall <= minS) return null;
+        const cmp = (A, E, a, b) => A > 0 && Math.abs(A - E) <= rel * E + 2 * tol * (a + b);
+        const sum = arr => arr.reduce((s, g) => s + g.area, 0);
+        const cw = c1v[0] - c0[0], ch = c1v[1] - c0[1];
+        if (!cmp(sum(G[2].outMin), dim[0] * dim[1] - cw * ch, dim[0], dim[1])) return null;
+        if (!cmp(sum(G[2].outMax), dim[0] * dim[1] - cw * ch, dim[0], dim[1])) return null;
+        if (!cmp(sum(G[0].outMin), dim[1] * dim[2], dim[1], dim[2]) || !cmp(sum(G[0].outMax), dim[1] * dim[2], dim[1], dim[2])) return null;
+        if (!cmp(sum(G[1].outMin), dim[0] * dim[2], dim[0], dim[2]) || !cmp(sum(G[1].outMax), dim[0] * dim[2], dim[0], dim[2])) return null;
+        if (!cmp(sum(G[0].inP), ch * dim[2], ch, dim[2]) || !cmp(sum(G[0].inM), ch * dim[2], ch, dim[2])) return null;
+        if (!cmp(sum(G[1].inP), cw * dim[2], cw, dim[2]) || !cmp(sum(G[1].inM), cw * dim[2], cw, dim[2])) return null;
+        for (const [n, a, b] of [[0, 1, 2], [1, 0, 2]]) for (const g of [...G[n].inP, ...G[n].inM]) for (const t of g.tris) for (let k = 0; k < 3; k++) {
+          const o = indices[t * 3 + k] * 3, qa = proj(o, a);
+          if (qa < c0[a] - tol || qa > c1v[a] + tol) return null;
+        }
+        for (const arr of [G[2].outMin, G[2].outMax]) for (const g of arr) for (const t of g.tris) {
+          let ca = 0, cb = 0;
+          for (let k = 0; k < 3; k++) { const o = indices[t * 3 + k] * 3; ca += proj(o, 0) / 3; cb += proj(o, 1) / 3; }
+          if (ca > c0[0] + tol && ca < c1v[0] - tol && cb > c0[1] + tol && cb < c1v[1] - tol) return null;
+        }
+        const cu = 0.5 * (mn[0] + mx[0]), cv = 0.5 * (mn[1] + mx[1]);
+        const loc = [ox + cu * u[0] + cv * v[0] + mn[2] * w[0], oy + cu * u[1] + cv * v[1] + mn[2] * w[1], oz + cu * u[2] + cv * v[2] + mn[2] * w[2]];
+        const cav = [c0[0] - cu, c1v[0] - cu, c0[1] - cv, c1v[1] - cv, 0, dim[2]];
+        return { kind: 'hbox', loc, refDir: u, axis: w, dx: dim[0], dy: dim[1], depth: dim[2], dz: dim[2], cav, touch: [false, false, false, false, true, true], wall };
+      };
+      return tryFrame(a0, b0, e0) || tryFrame(b0, e0, a0) || tryFrame(e0, a0, b0);
+    }
+
+    function detectThinBox(p, indices, tNorm, tArea, tValid, nT, clusters, tol, rel, minS, th, ox, oy, oz) {
+      const u = clusters[0].dir, c1 = clusters[1].dir, d01 = vDot(u, c1);
+      if (Math.abs(d01) >= 0.08) return null;
+      const v = vNorm([c1[0] - d01 * u[0], c1[1] - d01 * u[1], c1[2] - d01 * u[2]]);
+      const w = vNorm(vCross(u, v));
+      const ax = [u, v, w];
+      const mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
+      const proj = (o, n) => p[o] * ax[n][0] + p[o + 1] * ax[n][1] + p[o + 2] * ax[n][2];
+      for (let i = 0; i < p.length; i += 3) for (let n = 0; n < 3; n++) {
+        const q = proj(i, n);
+        if (q < mn[n]) mn[n] = q; if (q > mx[n]) mx[n] = q;
+      }
+      const dim = [mx[0] - mn[0], mx[1] - mn[1], mx[2] - mn[2]];
+      if (dim[0] <= Math.max(minS, 2 * th) || dim[1] <= Math.max(minS, 2 * th) || dim[2] <= minS) return null;
+      const A = [[0, 0], [0, 0]];
+      for (let t = 0; t < nT; t++) {
+        if (!tValid[t]) continue;
+        if (Math.abs(tNorm[t * 3] * w[0] + tNorm[t * 3 + 1] * w[1] + tNorm[t * 3 + 2] * w[2]) > 0.05) return null;
+        let k = -1;
+        for (let a = 0; a < 2; a++) if (Math.abs(tNorm[t * 3] * ax[a][0] + tNorm[t * 3 + 1] * ax[a][1] + tNorm[t * 3 + 2] * ax[a][2]) > 0.98) k = a;
+        if (k < 0) return null;
+        let onMin = true, onMax = true;
+        for (let j = 0; j < 3; j++) {
+          const q = proj(indices[t * 3 + j] * 3, k);
+          if (Math.abs(q - mn[k]) > tol) onMin = false;
+          if (Math.abs(q - mx[k]) > tol) onMax = false;
+        }
+        if (!onMin && !onMax) return null;
+        A[k][onMin ? 0 : 1] += tArea[t];
+      }
+      const cmp = (a, e, d) => a > 0 && Math.abs(a - e) <= rel * e + 2 * tol * d;
+      for (let k = 0; k < 2; k++) for (let sd = 0; sd < 2; sd++) {
+        const e = dim[1 - k] * dim[2], d = dim[1 - k] + dim[2];
+        if (!cmp(A[k][sd], e, d) && !cmp(A[k][sd], 2 * e, d)) return null;
+      }
+      const cu = 0.5 * (mn[0] + mx[0]), cv = 0.5 * (mn[1] + mx[1]);
+      const loc = [ox + cu * u[0] + cv * v[0] + mn[2] * w[0], oy + cu * u[1] + cv * v[1] + mn[2] * w[1], oz + cu * u[2] + cv * v[2] + mn[2] * w[2]];
+      const cav = [-dim[0] / 2 + th, dim[0] / 2 - th, -dim[1] / 2 + th, dim[1] / 2 - th, 0, dim[2]];
+      return { kind: 'hbox', loc, refDir: u, axis: w, dx: dim[0], dy: dim[1], depth: dim[2], dz: dim[2], cav, touch: [false, false, false, false, true, true], wall: th, thin: true };
+    }
+
     function makeBoxMesh(prim, center, color) {
       const { loc, refDir: u, axis: w, dx, dy, dz } = prim;
       const v = vCross(w, u);
@@ -2647,10 +2874,11 @@ self.onmessage = async event => {
       return Math.max(best, 1e-9);
     }
 
-    const ALL_K = new Set(['box', 'cylinder', 'hollow', 'prism']);
-    function detectPrimitive(positions, indices, tol, cylRel, center, color, K = ALL_K) {
+    const ALL_K = new Set(['box', 'hbox', 'cylinder', 'hollow', 'prism']);
+    function detectPrimitive(positions, indices, tol, cylRel, center, color, K = ALL_K, minPct, th = 0) {
       const nV = positions.length / 3;
-      if (nV < 8 || indices.length < 36) return null;
+      if (nV < 8 || indices.length < (th > 0 && K.has('hbox') ? 24 : 36)) return null;
+      const minS = (minPct == null ? 2 * tol : minPct) * refSize(positions);
       tol = tol * refSize(positions);
       let ox = 0, oy = 0, oz = 0;
       for (let i = 0; i < positions.length; i += 3) { ox += positions[i]; oy += positions[i + 1]; oz += positions[i + 2]; }
@@ -2724,7 +2952,7 @@ self.onmessage = async event => {
               if (pw < minW) minW = pw; if (pw > maxW) maxW = pw;
             }
             const dx = maxU - minU, dy = maxV - minV, dz = maxW - minW;
-            if (dx > 2 * tol && dy > 2 * tol && dz > 2 * tol) {
+            if (dx > minS && dy > minS && dz > minS) {
               const fa = [0, 0, 0, 0, 0, 0];
               let ok = true;
               for (let t = 0; t < nT; t++) {
@@ -2766,6 +2994,14 @@ self.onmessage = async event => {
         }
       }
 
+      if (K.has('hbox')) {
+        let hb = null;
+        if (clusters.length >= 3 && (clusters[0].area + clusters[1].area + clusters[2].area) >= 0.99 * totalArea) hb = detectHollowBox(p, indices, tNorm, tArea, tValid, nT, clusters, tol, cylRel, minS, ox, oy, oz);
+        if (!hb && th > 0 && clusters.length >= 2 && (clusters[0].area + clusters[1].area) >= 0.99 * totalArea) hb = detectThinBox(p, indices, tNorm, tArea, tValid, nT, clusters, tol, cylRel, minS, th, ox, oy, oz);
+        if (hb) { hb.mesh = makeHollowBoxMesh(hb, center, color); return hb; }
+        return null;
+      }
+
       if (!K.has('cylinder') && !K.has('hollow') && !K.has('prism')) return null;
       const eig = eigh3(M);
       const candAxes = [];
@@ -2791,7 +3027,7 @@ self.onmessage = async event => {
           if (z < zMin) zMin = z; if (z > zMax) zMax = z;
         }
         const H = zMax - zMin;
-        if (H <= 2 * tol) continue;
+        if (H <= minS) continue;
 
         const sideMask = new Uint8Array(nV);
         const sideTris = [], capMinTris = [], capMaxTris = [];
@@ -2819,7 +3055,9 @@ self.onmessage = async event => {
             sideMask[indices[t * 3 + 2]] = 1;
           } else { bad = true; break; }
         }
-        if (bad || !capMinTris.length || !capMaxTris.length || sideTris.length < 6) continue;
+        if (bad) continue;
+        const thinMode = th > 0 && K.has('hollow') && !capMinTris.length && !capMaxTris.length && sideTris.length >= 12;
+        if (!thinMode && (!capMinTris.length || !capMaxTris.length || sideTris.length < 6)) continue;
 
         if (sideTris.length >= 12) {
           const sidePts2D = [];
@@ -2834,12 +3072,50 @@ self.onmessage = async event => {
             if (pv < minV) minV = pv; if (pv > maxV) maxV = pv;
           }
 
+          if (thinMode) {
+            const cT = fitCircle2D(sidePts2D);
+            if (cT && cT.r > Math.max(minS, 2 * th)) {
+              const { cx, cy, r: R } = cT;
+              let ok = true, oct = 0;
+              for (const [pu, pv] of sidePts2D) if (Math.abs(Math.hypot(pu - cx, pv - cy) - R) > tol) { ok = false; break; }
+              if (ok) for (const t of sideTris) {
+                for (let k = 0; k < 3 && ok; k++) {
+                  const o1 = indices[t * 3 + k] * 3, o2 = indices[t * 3 + (k + 1) % 3] * 3;
+                  const mx = 0.5 * (p[o1] + p[o2]), my = 0.5 * (p[o1 + 1] + p[o2 + 1]), mz = 0.5 * (p[o1 + 2] + p[o2 + 2]);
+                  if (Math.hypot(mx * u[0] + my * u[1] + mz * u[2] - cx, mx * v[0] + my * v[1] + mz * v[2] - cy) < 0.8 * R - tol) ok = false;
+                }
+                if (!ok) break;
+                const i0 = indices[t * 3] * 3, i1 = indices[t * 3 + 1] * 3, i2 = indices[t * 3 + 2] * 3;
+                const px = (p[i0] + p[i1] + p[i2]) / 3, py = (p[i0 + 1] + p[i1 + 1] + p[i2 + 1]) / 3, pz = (p[i0 + 2] + p[i1 + 2] + p[i2 + 2]) / 3;
+                const ang = Math.atan2(px * v[0] + py * v[1] + pz * v[2] - cy, px * u[0] + py * u[1] + pz * u[2] - cx);
+                oct |= (1 << (Math.floor(((ang + Math.PI) / (2 * Math.PI)) * 8) & 7));
+              }
+              const expS = 2 * Math.PI * R * H;
+              if (ok && oct === 255 && ((sideArea >= minF * expS && sideArea <= maxF * expS) || (sideArea >= minF * 2 * expS && sideArea <= maxF * 2 * expS))) {
+                const loc = [ox + cx * u[0] + cy * v[0] + zMin * w[0], oy + cx * u[1] + cy * v[1] + zMin * w[1], oz + cx * u[2] + cy * v[2] + zMin * w[2]];
+                const prim = { kind: 'hollow', loc, refDir: u, axis: w, r: R, wall: th, depth: H, thin: true };
+                prim.mesh = makeHollowCylinderMesh(prim, center, color);
+                return prim;
+              }
+            }
+            continue;
+          }
           const cSolid = fitCircle2D(sidePts2D);
-          if (cSolid && cSolid.r > 2 * tol) {
+          if (cSolid && cSolid.r > minS) {
             const { cx, cy, r: R } = cSolid;
             let sideOk = true;
             for (const [pu, pv] of sidePts2D) {
               if (Math.abs(Math.hypot(pu - cx, pv - cy) - R) > tol) { sideOk = false; break; }
+            }
+            if (sideOk) {
+              for (const t of sideTris) {
+                for (let k = 0; k < 3 && sideOk; k++) {
+                  const o1 = indices[t * 3 + k] * 3, o2 = indices[t * 3 + (k + 1) % 3] * 3;
+                  const mx = 0.5 * (p[o1] + p[o2]), my = 0.5 * (p[o1 + 1] + p[o2 + 1]), mz = 0.5 * (p[o1 + 2] + p[o2 + 2]);
+                  if (Math.hypot(mx * u[0] + my * u[1] + mz * u[2] - cx, mx * v[0] + my * v[1] + mz * v[2] - cy) < 0.8 * R - tol) sideOk = false;
+                }
+                if (!sideOk) break;
+              }
             }
             if (sideOk) {
               let octants = 0;
@@ -2878,14 +3154,14 @@ self.onmessage = async event => {
               const r = Math.hypot(pu - cx0, pv - cy0);
               if (r < rMin) rMin = r; if (r > rMax) rMax = r;
             }
-            if (rMax - rMin > 2 * tol) {
+            if (rMax - rMin > minS) {
               const rMid = 0.5 * (rMin + rMax);
               const outPts = [], inPts = [];
               for (const pt of sidePts2D) {
                 if (Math.hypot(pt[0] - cx0, pt[1] - cy0) >= rMid) outPts.push(pt); else inPts.push(pt);
               }
               const cOut = fitCircle2D(outPts), cIn = fitCircle2D(inPts);
-              if (cOut && cIn && cIn.r > 2 * tol && cOut.r - cIn.r > 2 * tol && Math.hypot(cOut.cx - cIn.cx, cOut.cy - cIn.cy) <= tol) {
+              if (cOut && cIn && cIn.r > minS && cOut.r - cIn.r > minS && Math.hypot(cOut.cx - cIn.cx, cOut.cy - cIn.cy) <= tol) {
                 const cx = 0.5 * (cOut.cx + cIn.cx), cy = 0.5 * (cOut.cy + cIn.cy);
                 const rOut = cOut.r, rIn = cIn.r, wall = rOut - rIn;
                 let octOut = 0, octIn = 0, sOutA = 0, sInA = 0, holOk = true;
@@ -2898,6 +3174,13 @@ self.onmessage = async event => {
                     if (Math.abs(r - rIn) > tol) allIn = false;
                   }
                   if (allOut === allIn) { holOk = false; break; }
+                  const rr = allOut ? rOut : rIn;
+                  for (let k = 0; k < 3; k++) {
+                    const o1 = indices[t * 3 + k] * 3, o2 = indices[t * 3 + (k + 1) % 3] * 3;
+                    const mx = 0.5 * (p[o1] + p[o2]), my = 0.5 * (p[o1 + 1] + p[o2 + 1]), mz = 0.5 * (p[o1 + 2] + p[o2 + 2]);
+                    if (Math.hypot(mx * u[0] + my * u[1] + mz * u[2] - cx, mx * v[0] + my * v[1] + mz * v[2] - cy) < 0.8 * rr - tol) { holOk = false; break; }
+                  }
+                  if (!holOk) break;
                   const i0 = indices[t * 3] * 3, i1 = indices[t * 3 + 1] * 3, i2 = indices[t * 3 + 2] * 3;
                   const px = (p[i0] + p[i1] + p[i2]) / 3, py = (p[i0 + 1] + p[i1 + 1] + p[i2 + 1]) / 3, pz = (p[i0 + 2] + p[i1 + 2] + p[i2 + 2]) / 3;
                   const ang = Math.atan2(px * v[0] + py * v[1] + pz * v[2] - cy, px * u[0] + py * u[1] + pz * u[2] - cx);
@@ -3112,9 +3395,10 @@ self.onmessage = async event => {
       return { positions: new Float32Array(pos), indices: new Uint32Array(idx), center, color, kind: prim.kind };
     }
 
-    function detectRevolve(positions, indices, tol, rel, center, color, mode) {
+    function detectRevolve(positions, indices, tol, rel, center, color, mode, minPct) {
       const nV = positions.length / 3, nT = indices.length / 3;
       if (nV < 8 || nT < 8) return null;
+      const minS = (minPct == null ? 2 * tol : minPct) * refSize(positions);
       tol *= refSize(positions);
       let ox = 0, oy = 0, oz = 0;
       for (let i = 0; i < positions.length; i += 3) { ox += positions[i]; oy += positions[i + 1]; oz += positions[i + 2]; }
@@ -3238,8 +3522,8 @@ self.onmessage = async event => {
         if (mode === 'cone') {
           const ring = pts.filter(q => q[0] > 0), ax = m - ring.length;
           if (closed || ax !== 2 || ring.length < 1 || ring.length > 2) return null;
-          if (ring.some(q => q[0] <= 2 * tol)) return null;
-          if (ring.length === 2 && (Math.abs(ring[0][0] - ring[1][0]) <= 2 * tol || Math.abs(ring[0][1] - ring[1][1]) <= 2 * tol)) return null;
+          if (ring.some(q => q[0] <= minS)) return null;
+          if (ring.length === 2 && (Math.abs(ring[0][0] - ring[1][0]) <= minS || Math.abs(ring[0][1] - ring[1][1]) <= minS)) return null;
         }
         for (let t = 0; t < nT; t++) {
           if (tA[t] === 0) continue;
@@ -3283,7 +3567,7 @@ self.onmessage = async event => {
           const sp = [];
           for (let k = s0; k < e; k++) sp.push([pu[sorted[k]], pv[sorted[k]]]);
           const c = fitCircle2D(sp);
-          if (!c || c.r <= 2 * tol) continue;
+          if (!c || c.r <= minS) continue;
           const res = tryAxis(w, u, v, c.cx, c.cy, zs, pu, pv);
           if (res) return res;
         }
@@ -3454,14 +3738,15 @@ self.onmessage = async event => {
       return { tolRad: n('bendTolInput', 10, 3, 90) * Math.PI / 180, rel: n('bendTolRel', 3, 0.1, 20) / 100, areaTol: n('bendAreaInput', 25, 5, 60) / 100, sag: n('bendSagInput', 3, 0, 50) / 100, maxV: n('bendMaxVInput', 8000, 100, 50000), ms: n('bendMsInput', 120, 20, 5000) };
     }
 
-    const STAGES = ['box', 'cylinder', 'hollow', 'cone', 'prism', 'bend', 'revolve'];
+    const STAGES = ['box', 'hbox', 'cylinder', 'hollow', 'cone', 'prism', 'bend', 'revolve'];
     const STAGE_UI = {
-      box: { chk: 'chkBox', inp: ['boxTol'], info: 'boxInfo', btn: 'btnBox' },
-      cylinder: { chk: 'chkCyl', inp: ['cylTol', 'cylRelInput'], info: 'cylInfo', btn: 'btnCyl' },
-      hollow: { chk: 'chkHollow', inp: ['hollowTol', 'hollowRel'], info: 'hollowInfo', btn: 'btnHollow' },
-      cone: { chk: 'chkCone', inp: ['coneTol', 'coneRel'], info: 'coneInfo', btn: 'btnCone' },
-      revolve: { chk: 'chkRev', inp: ['revTol', 'revRel'], info: 'revInfo', btn: 'btnRev' },
-      prism: { chk: 'chkPrism', inp: ['prismTol'], info: 'prismInfo', btn: 'btnPrism' },
+      box: { chk: 'chkBox', inp: ['boxTol', 'boxMin'], info: 'boxInfo', btn: 'btnBox' },
+      hbox: { chk: 'chkHbox', inp: ['hboxTol', 'hboxMin', 'chkHboxThin', 'hboxThin', 'hboxRel'], info: 'hboxInfo', btn: 'btnHbox' },
+      cylinder: { chk: 'chkCyl', inp: ['cylTol', 'cylMin', 'cylRelInput'], info: 'cylInfo', btn: 'btnCyl' },
+      hollow: { chk: 'chkHollow', inp: ['hollowTol', 'hollowMin', 'chkHollowThin', 'hollowThin', 'hollowRel'], info: 'hollowInfo', btn: 'btnHollow' },
+      cone: { chk: 'chkCone', inp: ['coneTol', 'coneMin', 'coneRel'], info: 'coneInfo', btn: 'btnCone' },
+      revolve: { chk: 'chkRev', inp: ['revTol', 'revMin', 'revRel'], info: 'revInfo', btn: 'btnRev' },
+      prism: { chk: 'chkPrism', inp: ['prismTol', 'prismMin'], info: 'prismInfo', btn: 'btnPrism' },
       bend: { chk: 'chkDetectBends', inp: ['bendTolInput', 'bendSagInput', 'bendTolRel', 'bendAreaInput', 'bendMaxVInput', 'bendMsInput'], info: 'bendInfo', btn: 'btnDetectBends' }
     };
 
@@ -3470,8 +3755,9 @@ self.onmessage = async event => {
     let roundRemainBefore = 0;
     function updateRoundUI() {
       const btn = $('btnRound'), info = $('roundInfo');
+      $('btnReset').disabled = isBusy || loading || !elements.length;
       if (!roundNo) {
-        info.textContent = 'Iteration 1 (Basis-Toleranzen) startet automatisch nach dem Laden.';
+        info.textContent = 'Runde 0: keine Primitiv-Ersetzungen. Erkennung kann erneut gestartet werden.';
         btn.textContent = 'Nächste Iteration';
         btn.disabled = true;
         return;
@@ -3481,24 +3767,64 @@ self.onmessage = async event => {
       btn.textContent = `Iteration ${roundNo + 1} (Tol ×${fmtX(roundMult * roundFactorVal())})`;
       btn.disabled = isBusy || loading || roundRemain === 0;
     }
+    function resetPrimitiveReplacements() {
+      if (!elements.length || isBusy || loading) return;
+      primGen++;
+      roundNo = 0;
+      roundMult = 1;
+      roundRemain = 0;
+      roundRemainBefore = 0;
+
+      for (const el of elements) {
+        el.primSub = null;
+        el.primSubRound = null;
+        el.primKinds = null;
+        el.primRounds = null;
+        el.allPrim = false;
+        if (viaGi(el)) continue;
+        const remainingTris = el.subMeshes.reduce((sum, sm, i) =>
+          sum + ((el.decSub && el.decSub[i]) || sm).indices.length / 3, 0);
+        rebuildPrimDecEl(el);
+        el.trisAfter = Math.round(remainingTris);
+      }
+      for (const gi of instGids.values()) {
+        gi.prim = null;
+        gi.mprims = null;
+        gi.rest = null;
+        gi.rounds = [];
+      }
+      for (const el of elements) if (viaGi(el)) rebuildInstEl(el);
+
+      updateRoundUI();
+      updateStageInfo();
+      updateStats();
+      renderTable();
+      update3DPreview(false);
+      $('btnExport').disabled = false;
+      setCtx('stGen');
+      setStatus('Primitiv-Ersetzungen zurückgesetzt (Runde 0). Mesh-Dezimierungen bleiben erhalten.');
+    }
     function scaleStage(k, o, m) {
       if (m === 1) return o;
       if (k === 'bend') { const bo = { ...o.bo, rel: Math.min(0.2, o.bo.rel * m) }; return { bo, key: JSON.stringify(bo) }; }
       const tol = Math.min(0.25, o.tol * m), rel = o.rel ? Math.min(0.4, o.rel * m) : 0;
-      return { tol, rel, key: `${tol}|${rel}` };
+      const mn = Math.max(0.0005, o.mn / m);
+      const th = o.th || 0;
+      return { tol, rel, mn, th, key: `${tol}|${rel}|${mn}|${th}` };
     }
 
     function stageOpts() {
       const num = (id, d, lo, hi) => Math.max(lo, Math.min(hi, Number($(id).value) || d));
       const mm = id => num(id, 2, 0.1, 20) / 100;
       const o = {};
-      const add = (k, tol, rel) => { if ($(STAGE_UI[k].chk).checked) o[k] = { tol, rel, key: `${tol}|${rel}` }; };
-      add('box', mm('boxTol'), 0);
-      add('cylinder', mm('cylTol'), num('cylRelInput', 8, 1, 40) / 100);
-      add('hollow', mm('hollowTol'), num('hollowRel', 8, 1, 40) / 100);
-      add('cone', mm('coneTol'), num('coneRel', 8, 1, 40) / 100);
-      add('prism', mm('prismTol'), 0);
-      add('revolve', mm('revTol'), num('revRel', 10, 1, 40) / 100);
+      const add = (k, tol, rel, mnId, mnDef, thChk, thId) => { if ($(STAGE_UI[k].chk).checked) { const mn = num(mnId, mnDef, 0.05, 50) / 100; const th = thChk && $(thChk).checked ? num(thId, 1, 0.01, 100) / 1000 : 0; o[k] = { tol, rel, mn, th, key: `${tol}|${rel}|${mn}|${th}` }; } };
+      add('box', mm('boxTol'), 0, 'boxMin', 2);
+      add('hbox', mm('hboxTol'), num('hboxRel', 3, 1, 40) / 100, 'hboxMin', 1, 'chkHboxThin', 'hboxThin');
+      add('cylinder', mm('cylTol'), num('cylRelInput', 8, 1, 40) / 100, 'cylMin', 2);
+      add('hollow', mm('hollowTol'), num('hollowRel', 8, 1, 40) / 100, 'hollowMin', 2, 'chkHollowThin', 'hollowThin');
+      add('cone', mm('coneTol'), num('coneRel', 8, 1, 40) / 100, 'coneMin', 2);
+      add('prism', mm('prismTol'), 0, 'prismMin', 2);
+      add('revolve', mm('revTol'), num('revRel', 10, 1, 40) / 100, 'revMin', 2);
       const bo = bendOpts();
       if (bo) o.bend = { bo, key: JSON.stringify(bo) };
       return o;
@@ -3506,7 +3832,7 @@ self.onmessage = async event => {
 
     function countKind(k) {
       let n = 0;
-      for (const el of elements) if (!viaGi(el) && el.primSub) for (const p of el.primSub) if (p && p.kind === k) n++;
+      for (const el of elements) if (!viaGi(el) && el.primSub) for (const p of el.primSub) if (p && (p.kind === k)) n++;
       for (const gi of instGids.values()) for (const p of giPrims(gi)) if (p.kind === k) n++;
       return n;
     }
@@ -3613,8 +3939,8 @@ self.onmessage = async event => {
 
     function runStage(k, w, o, ctr, color) {
       if (k === 'bend') return detectBend(w.positions, w.indices, 0, ctr, color, o.bo);
-      if (k === 'cone' || k === 'revolve') return detectRevolve(w.positions, w.indices, o.tol, o.rel, ctr, color, k);
-      return detectPrimitive(w.positions, w.indices, o.tol, o.rel, ctr, color, new Set([k]));
+      if (k === 'cone' || k === 'revolve') return detectRevolve(w.positions, w.indices, o.tol, o.rel, ctr, color, k, o.mn);
+      return detectPrimitive(w.positions, w.indices, o.tol, o.rel, ctr, color, new Set([k]), o.mn, o.th || 0);
     }
 
     const isBrepItem = sm => /BREP|SURFACEMODEL|CONNECTEDFACESET|OPENSHELL|CLOSEDSHELL/i.test(String((sm && sm.itemType) || ''));
@@ -3626,7 +3952,7 @@ self.onmessage = async event => {
       if (!c || c.key !== key) {
         const w = u.getW();
         const ctr = u.ctr || w.center;
-        const oo = f === 1 ? o : { ...o, tol: o.tol * f, rel: Math.min(0.4, o.rel * f) };
+        const oo = f === 1 ? o : { ...o, tol: o.tol * f, rel: Math.min(0.4, o.rel * f), mn: o.mn / f };
         const prim = runStage(k, w, oo, ctr, u.color);
         c = u.cache[k] = { key, prim };
       }
@@ -4537,8 +4863,8 @@ self.onmessage = async event => {
     function getPool() {
       if (wPool || wFail) return wPool;
       try {
-        const fns = [vNorm, vDot, vCross, eigh3, solve3x3, fitCircle2D, makeBendMesh, detectBend, makeBoxMesh, makeCylinderMesh, makeHollowCylinderMesh, makePrismMesh, signedArea2D, pointInPoly2D, simplifyLoop2D, distPtSeg2D, refSize, detectPrimitive, makeRevolveMesh, detectRevolve, runStage];
-        const code = "const THREE = (" + makeThreeShim.toString() + ")();\nconst ALL_K = new Set(['box', 'cylinder', 'hollow', 'prism']);\n" + fns.map(f => f.toString()).join('\n') +
+        const fns = [vNorm, vDot, vCross, eigh3, solve3x3, fitCircle2D, makeBendMesh, detectBend, makeBoxMesh, makeHollowBoxMesh, detectHollowBox, detectThinBox, makeCylinderMesh, makeHollowCylinderMesh, makePrismMesh, signedArea2D, pointInPoly2D, simplifyLoop2D, distPtSeg2D, refSize, detectPrimitive, makeRevolveMesh, detectRevolve, runStage];
+        const code = "const THREE = (" + makeThreeShim.toString() + ")();\nconst ALL_K = new Set(['box', 'hbox', 'cylinder', 'hollow', 'prism']);\n" + fns.map(f => f.toString()).join('\n') +
           "\npostMessage({ ready: 1 });\nonmessage = e => { const m = e.data; try { postMessage({ id: m.id, prim: runStage(m.k, { positions: m.positions, indices: m.indices }, m.o, m.ctr, null) }); } catch (err) { postMessage({ id: m.id, err: String(err) }); } };";
         const url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
         const n = Math.max(1, Math.min(6, (navigator.hardwareConcurrency || 4) - 1));
@@ -4569,11 +4895,11 @@ self.onmessage = async event => {
               const f = u.brep ? brepFactor() : 1, key = o.key + '|' + f, c = u.cache[k];
               if (c && c.key === key) { fin(i, c.prim); continue; }
               const gw = u.getW(), ctr = u.ctr || gw.center;
-              const oo = f === 1 ? o : { ...o, tol: o.tol * f, rel: Math.min(0.4, o.rel * f) };
+              const oo = f === 1 ? o : { ...o, tol: o.tol * f, rel: Math.min(0.4, o.rel * f), mn: o.mn / f };
               const id = ++jid;
               jobs.set(id, { w, i, ctr, key });
               w.load++;
-              w.postMessage({ id, k, o: { tol: oo.tol, rel: oo.rel, bo: oo.bo }, positions: gw.positions, indices: gw.indices, ctr });
+              w.postMessage({ id, k, o: { tol: oo.tol, rel: oo.rel, mn: oo.mn, th: oo.th, bo: oo.bo }, positions: gw.positions, indices: gw.indices, ctr });
             }
           }
           tickUI(false);
@@ -4708,8 +5034,8 @@ self.onmessage = async event => {
         remaining = next;
       }
       litStages();
-      const cEl = { box: 0, cylinder: 0, hollow: 0, cone: 0, prism: 0, bend: 0, revolve: 0 };
-      const cIn = { box: 0, cylinder: 0, hollow: 0, cone: 0, prism: 0, bend: 0, revolve: 0 };
+      const cEl = { box: 0, hbox: 0, cylinder: 0, hollow: 0, cone: 0, prism: 0, bend: 0, revolve: 0 };
+      const cIn = { box: 0, hbox: 0, cylinder: 0, hollow: 0, cone: 0, prism: 0, bend: 0, revolve: 0 };
       for (const [el, us] of elUnits) {
         el.primSub = us.map(u => u.prim);
         el.primSubRound = us.map(u => u.prim ? u.round : null);
@@ -4970,7 +5296,7 @@ self.onmessage = async event => {
       setDelta('triSaved', before ? `−${triPct.toFixed(1)} % · −${fmt(triAbs)}` : '—', triHot);
 
       const primOn = $('chkDetectPrimitives').checked;
-      const cnt = { box: 0, cylinder: 0, hollow: 0, cone: 0, prism: 0, bend: 0, revolve: 0 };
+      const cnt = { box: 0, hbox: 0, cylinder: 0, hollow: 0, cone: 0, prism: 0, bend: 0, revolve: 0 };
       if (primOn) {
         for (const el of elements) {
           if (!viaGi(el) && el.primSub) for (const pr of el.primSub) if (pr) cnt[pr.kind]++;
@@ -5070,6 +5396,7 @@ self.onmessage = async event => {
     }
     function primParams(p) {
       const f = fmtDim;
+      if (p.kind === 'hbox') return `L: ${f(p.dx)}; W: ${f(p.dy)}; H: ${f(p.depth)}; t: ${f(p.wall)}`;
       if (p.kind === 'box') return `L: ${f(p.dx)}; W: ${f(p.dy)}; H: ${f(p.depth)}`;
       if (p.kind === 'cylinder') return `D: ${f(2 * p.r)}; L: ${f(p.depth)}`;
       if (p.kind === 'hollow') return `D: ${f(2 * p.r)}; t: ${f(p.wall)}; L: ${f(p.depth)}`;
@@ -5347,7 +5674,7 @@ self.onmessage = async event => {
         th.querySelector('.table-sort-indicator').textContent = active ? (tableSort.direction === 1 ? ' ↑' : ' ↓') : '';
       });
       const frag = document.createDocumentFragment();
-      const kindClass = { Box: 'box', Zylinder: 'cylinder', 'Hohlzyl.': 'hollow', Extrusion: 'prism', Rohrbogen: 'bend', Kegel: 'cone', 'Rotationskörper': 'revolve' };
+      const kindClass = { Box: 'box', Hohlbox: 'hbox', Zylinder: 'cylinder', 'Hohlzyl.': 'hollow', Extrusion: 'prism', Rohrbogen: 'bend', Kegel: 'cone', 'Rotationskörper': 'revolve' };
       for (const el of rows) {
         const tr = document.createElement('tr');
         if (el.expressID === focusedElementId) tr.classList.add('active');
@@ -5475,6 +5802,7 @@ self.onmessage = async event => {
             const geoBadgeClass = g => {
               const s = String(g).toLowerCase();
               if (/box|quader/.test(s)) return 'box';
+              if (/hohlbox/.test(s)) return 'hbox';
               if (/hohl/.test(s)) return 'hollow';
               if (/zyl/.test(s)) return 'cylinder';
               if (/extr|prism|poly/.test(s)) return 'prism';
@@ -5577,6 +5905,7 @@ self.onmessage = async event => {
       $(u.btn).onclick = () => { $(u.chk).checked = true; runRecompute(k); };
     }
     $('btnRound').onclick = () => runRecompute('round', 'next');
+    $('btnReset').onclick = resetPrimitiveReplacements;
     $('roundFactor').onchange = updateRoundUI;
     $('chkSplit').onchange = () => runRecompute();
     $('chkMerge').onchange = () => runRecompute();
@@ -5812,6 +6141,7 @@ self.onmessage = async event => {
       isBusy = b;
       $('btnApply').disabled = b;
       $('btnSuggest').disabled = b;
+      $('btnReset').disabled = b || loading || !elements.length;
       document.querySelectorAll('.stageBtn').forEach(x => { x.disabled = b; });
       $('btnExport').disabled = b || !allowPrimitiveExport;
       $('btnCancel').hidden = !b;
@@ -6124,6 +6454,7 @@ self.onmessage = async event => {
     function estPrimBytes(pr) {
       if (pr.kind === 'bend') return 650;
       if (pr.kind === 'cone' || pr.kind === 'revolve') return 300 + pr.prof.length * 40;
+      if (pr.kind === 'hbox') return 700;
       if (pr.kind !== 'prism') return 250;
       return 260 + (pr.outer.length + pr.voids.reduce((s, v) => s + v.length, 0)) * 35;
     }
@@ -6330,7 +6661,7 @@ self.onmessage = async event => {
     }
 
     async function analyzeFileSize() {
-      lst('Modell wird serialisiert und STEP blockweise geparst (SaveModelToCallback)');
+      lst('Quelldatei wird gelesen und STEP blockweise geparst');
       await paint();
       const { entities, byteLength } = await saveModelEntities(message => lst(message));
       savedSize = byteLength;
@@ -6480,7 +6811,7 @@ self.onmessage = async event => {
     }
 
     async function exportIfc() {
-      setStatus('Serialisiere und parse STEP blockweise (SaveModelToCallback)...');
+      setStatus('Quelldatei wird gelesen und STEP blockweise geparst...');
       await tick();
       let { header, footer, entities, maxId } = await saveModelEntities(message => setStatus(message));
       setStatus('STEP-Daten werden optimiert...');
@@ -6607,7 +6938,32 @@ self.onmessage = async event => {
         }
       }
       if (!hasAngleUnit) angleF = 1;
+      const ensurePlaneAngleUnit = () => {
+        if (hasAngleUnit) return;
+        const project = [...entities.values()].find(e => e.type === 'IFCPROJECT');
+        if (!project) throw new Error('IFC-Projekt für die PlaneAngleUnit wurde nicht gefunden.');
+        const projectArgs = splitStepArgs(project.argsStr);
+        const unitAssignmentRef = extractRefs(projectArgs[8] || '')[0];
+        let unitAssignment = unitAssignmentRef ? entities.get(unitAssignmentRef) : null;
+        if (unitAssignment && unitAssignment.type !== 'IFCUNITASSIGNMENT') {
+          throw new Error('IfcProject verweist nicht auf eine gültige IfcUnitAssignment.');
+        }
+
+        const angleUnitId = addEnt('IFCSIUNIT', '*,.PLANEANGLEUNIT.,$,.RADIAN.');
+        if (unitAssignment) {
+          const unitArgs = splitStepArgs(unitAssignment.argsStr);
+          const unitIds = extractRefs(unitArgs[0] || '');
+          unitArgs[0] = `(${[...new Set([...unitIds, angleUnitId])].map(id => '#' + id).join(',')})`;
+          unitAssignment.argsStr = unitArgs.join(',');
+        } else {
+          const assignmentId = addEnt('IFCUNITASSIGNMENT', `(#${angleUnitId})`);
+          projectArgs[8] = `#${assignmentId}`;
+          project.argsStr = projectArgs.join(',');
+        }
+        hasAngleUnit = true;
+      };
       const addRevolvedSolid = (prim, off, color) => {
+        ensurePlaneAngleUnit();
         const profId = prim.wall > 0
           ? addEnt('IFCCIRCLEHOLLOWPROFILEDEF', `.AREA.,$,#${pos2dOrigin},${fmtNum(prim.r)},${fmtNum(prim.wall)}`)
           : addEnt('IFCCIRCLEPROFILEDEF', `.AREA.,$,#${pos2dOrigin},${fmtNum(prim.r)}`);
@@ -6624,6 +6980,7 @@ self.onmessage = async event => {
       };
 
       const addRevolvedProfile = (prim, off, color) => {
+        ensurePlaneAngleUnit();
         const pts = prim.prof.map(([r, z]) => '#' + addEnt('IFCCARTESIANPOINT', `(${fmtNum(r)},${fmtNum(z)})`));
         pts.push(pts[0]);
         const pl = addEnt('IFCPOLYLINE', `(${pts.join(',')})`);
@@ -6649,6 +7006,19 @@ self.onmessage = async event => {
           profId = addEnt('IFCRECTANGLEPROFILEDEF', `.AREA.,$,#${pos2dOrigin},${fmtNum(prim.dx)},${fmtNum(prim.dy)}`);
         } else if (prim.kind === 'cylinder') {
           profId = addEnt('IFCCIRCLEPROFILEDEF', `.AREA.,$,#${pos2dOrigin},${fmtNum(prim.r)}`);
+        } else if (prim.kind === 'hbox') {
+          const cv = prim.cav, cw = cv[1] - cv[0], chh = cv[3] - cv[2], ccx = (cv[0] + cv[1]) / 2, ccy = (cv[2] + cv[3]) / 2;
+          const tU = (prim.dx - cw) / 2, tV = (prim.dy - chh) / 2, pt = profileTolFor(prim);
+          if (Math.abs(ccx) <= pt && Math.abs(ccy) <= pt && Math.abs(tU - tV) <= pt) {
+            profId = addEnt('IFCRECTANGLEHOLLOWPROFILEDEF', `.AREA.,$,#${pos2dOrigin},${fmtNum(prim.dx)},${fmtNum(prim.dy)},${fmtNum((tU + tV) / 2)},$,$`);
+          } else {
+            const rectLoop = (x0, x1, y0, y1) => {
+              const pts = [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]].map(([x, y]) => '#' + addEnt('IFCCARTESIANPOINT', `(${fmtNum(x)},${fmtNum(y)})`));
+              return addEnt('IFCPOLYLINE', `(${pts.join(',')})`);
+            };
+            const o = rectLoop(-prim.dx / 2, prim.dx / 2, -prim.dy / 2, prim.dy / 2), i = rectLoop(cv[0], cv[1], cv[2], cv[3]);
+            profId = addEnt('IFCARBITRARYPROFILEDEFWITHVOIDS', `.AREA.,$,#${o},(#${i})`);
+          }
         } else if (prim.kind === 'hollow') {
           profId = addEnt('IFCCIRCLEHOLLOWPROFILEDEF', `.AREA.,$,#${pos2dOrigin},${fmtNum(prim.r)},${fmtNum(prim.wall)}`);
         } else if (!prim.voids.length && (pm = matchProfile(prim.outer, profileTolFor(prim)))) {
