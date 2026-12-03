@@ -359,6 +359,21 @@
       font-size: 1.3rem;
       line-height: 1;
     }
+    .lab-btn {
+      min-width: 42px;
+      padding: 7px 9px;
+      font-size: .78rem;
+    }
+    .lab-btn.active {
+      background: var(--accent);
+      color: var(--accent-contrast, #fff);
+      border-color: var(--accent);
+    }
+    html:not([data-lab="on"]) #generalCard,
+    html:not([data-lab="on"]) .lab-param {
+      display: none !important;
+    }
+
 
     .title-drop .loaded-meta {
       color: var(--text);
@@ -811,6 +826,7 @@
       <div class="title-header">
         <h1>IFC Optimizer</h1>
         <div class="header-controls">
+          <button id="labToggle" class="lab-btn" type="button" aria-label="Labor" title="Labor" aria-pressed="false">labor</button>
           <div class="language-toggle" role="group" aria-label="Sprache">
             <button id="langDE" type="button" class="lang-btn active" aria-pressed="true">de</button>
             <button id="langEN" type="button" class="lang-btn" aria-pressed="false">en</button>
@@ -832,7 +848,7 @@
     </div>
 
     <div class="flow locked" id="flow">
-      <div class="card row between">
+      <div class="card row between" id="generalCard">
         <div class="row">
           <strong class="pt">Allgemein</strong>
           <input type="checkbox" id="chkDetectPrimitives" checked hidden>
@@ -871,10 +887,10 @@
         <div class="card row between">
           <div class="row">
             <strong class="pt">1 · <span class="badge box">Box</span></strong>
-            <label>Tol. max (% Grösse)
+            <label class="lab-param">Tol. max (% Grösse)
               <input type="number" id="boxTol" value="1" min="0.1" max="20" step="0.5">
             </label>
-            <label title="Untergrenze: kleinste zulässige Wandstärke / Ausdehnung / Radius in Prozent der Teilgrösse. Wird bei weiteren Iterationen gesenkt.">Min. Mass (% Grösse)
+            <label class="lab-param" title="Untergrenze: kleinste zulässige Wandstärke / Ausdehnung / Radius in Prozent der Teilgrösse. Wird bei weiteren Iterationen gesenkt.">Min. Mass (% Grösse)
               <input type="number" id="boxMin" value="2" min="0.05" max="50" step="0.5">
             </label>
             <label class="inline pt">
@@ -892,20 +908,20 @@
         <div class="card row between">
           <div class="row">
             <strong class="pt">2 · <span class="badge hbox">Hohlbox</span></strong>
-            <label title="Wandstärke muss grösser als die Tol. max sein. Für sehr dünne Wände Tol. senken.">Tol. max (% Grösse)
+            <label class="lab-param" title="Wandstärke muss grösser als die Tol. max sein. Für sehr dünne Wände Tol. senken.">Tol. max (% Grösse)
               <input type="number" id="hboxTol" value="1" min="0.1" max="20" step="0.5">
             </label>
-            <label title="Untergrenze: kleinste zulässige Wandstärke / Ausdehnung / Radius in Prozent der Teilgrösse. Wird bei weiteren Iterationen gesenkt.">Min. Mass (% Grösse)
+            <label class="lab-param" title="Untergrenze: kleinste zulässige Wandstärke / Ausdehnung / Radius in Prozent der Teilgrösse. Wird bei weiteren Iterationen gesenkt.">Min. Mass (% Grösse)
               <input type="number" id="hboxMin" value="1" min="0.05" max="50" step="0.5">
             </label>
-            <label class="inline pt" title="Reine Flächen-Rohre ohne Wandstärke (nur Oberfläche, an beiden Enden offen) erkennen und als Hohlbox mit Ersatz-Wand nach innen ausgeben.">
+            <label class="lab-param inline pt" title="Reine Flächen-Rohre ohne Wandstärke (nur Oberfläche, an beiden Enden offen) erkennen und als Hohlbox mit Ersatz-Wand nach innen ausgeben.">
               <input type="checkbox" id="chkHboxThin" checked>
               Wand 0
             </label>
-            <label title="Ersatz-Wandstärke in mm, wächst von der erkannten Fläche nach innen.">Wand (mm)
+            <label class="lab-param" title="Ersatz-Wandstärke in mm, wächst von der erkannten Fläche nach innen.">Wand (mm)
               <input type="number" id="hboxThin" value="1" min="0.01" max="100" step="0.5">
             </label>
-            <label title="Erlaubte relative Flächenabweichung der Wand- und Bodenflächen.">Flächentol. (%)
+            <label class="lab-param" title="Erlaubte relative Flächenabweichung der Wand- und Bodenflächen.">Flächentol. (%)
               <input type="number" id="hboxRel" value="3" min="1" max="40" step="1">
             </label>
             <label class="inline pt">
@@ -923,13 +939,13 @@
         <div class="card row between">
           <div class="row">
             <strong class="pt">3 · <span class="badge cylinder">Zylinder</span></strong>
-            <label>Tol. max (% Grösse)
+            <label class="lab-param">Tol. max (% Grösse)
               <input type="number" id="cylTol" value="1" min="0.1" max="20" step="0.5">
             </label>
-            <label title="Untergrenze: kleinste zulässige Wandstärke / Ausdehnung / Radius in Prozent der Teilgrösse. Wird bei weiteren Iterationen gesenkt.">Min. Mass (% Grösse)
+            <label class="lab-param" title="Untergrenze: kleinste zulässige Wandstärke / Ausdehnung / Radius in Prozent der Teilgrösse. Wird bei weiteren Iterationen gesenkt.">Min. Mass (% Grösse)
               <input type="number" id="cylMin" value="2" min="0.05" max="50" step="0.5">
             </label>
-            <label
+            <label class="lab-param"
               title="Erlaubte relative Flächenabweichung bei Deckel- und Mantelflächen (höhere Werte erkennen gröber facettierte Rohre).">Flächentol.
               (%)
               <input type="number" id="cylRelInput" value="8" min="1" max="40" step="1">
@@ -949,20 +965,20 @@
         <div class="card row between">
           <div class="row">
             <strong class="pt">4 · <span class="badge hollow">Hohlzylinder</span></strong>
-            <label>Tol. max (% Grösse)
+            <label class="lab-param">Tol. max (% Grösse)
               <input type="number" id="hollowTol" value="1" min="0.1" max="20" step="0.5">
             </label>
-            <label title="Untergrenze: kleinste zulässige Wandstärke / Ausdehnung / Radius in Prozent der Teilgrösse. Wird bei weiteren Iterationen gesenkt.">Min. Mass (% Grösse)
+            <label class="lab-param" title="Untergrenze: kleinste zulässige Wandstärke / Ausdehnung / Radius in Prozent der Teilgrösse. Wird bei weiteren Iterationen gesenkt.">Min. Mass (% Grösse)
               <input type="number" id="hollowMin" value="2" min="0.05" max="50" step="0.5">
             </label>
-            <label class="inline pt" title="Reine Flächen-Rohre ohne Wandstärke (nur Oberfläche, an beiden Enden offen) erkennen und als Hohlzylinder mit Ersatz-Wand nach innen ausgeben.">
+            <label class="lab-param inline pt" title="Reine Flächen-Rohre ohne Wandstärke (nur Oberfläche, an beiden Enden offen) erkennen und als Hohlzylinder mit Ersatz-Wand nach innen ausgeben.">
               <input type="checkbox" id="chkHollowThin" checked>
               Wand 0
             </label>
-            <label title="Ersatz-Wandstärke in mm, wächst von der erkannten Fläche nach innen.">Wand (mm)
+            <label class="lab-param" title="Ersatz-Wandstärke in mm, wächst von der erkannten Fläche nach innen.">Wand (mm)
               <input type="number" id="hollowThin" value="1" min="0.01" max="100" step="0.5">
             </label>
-            <label title="Erlaubte relative Flächenabweichung bei Deckel- und Mantelflächen.">Flächentol. (%)
+            <label class="lab-param" title="Erlaubte relative Flächenabweichung bei Deckel- und Mantelflächen.">Flächentol. (%)
               <input type="number" id="hollowRel" value="8" min="1" max="40" step="1">
             </label>
             <label class="inline pt">
@@ -980,15 +996,15 @@
         <div class="card row between">
           <div class="row">
             <strong class="pt">5 · <span class="badge cone">Kegel / Kegelstumpf</span></strong>
-            <label
+            <label class="lab-param"
               title="Maximale Abweichung in % der kleinsten Ausdehnung des Teils. Gilt auch für Mindestgrössen-Prüfungen (2·Tol).">Tol. max
               (% Grösse)
               <input type="number" id="coneTol" value="1" min="0.1" max="20" step="0.5">
             </label>
-            <label title="Untergrenze: kleinste zulässige Wandstärke / Ausdehnung / Radius in Prozent der Teilgrösse. Wird bei weiteren Iterationen gesenkt.">Min. Mass (% Grösse)
+            <label class="lab-param" title="Untergrenze: kleinste zulässige Wandstärke / Ausdehnung / Radius in Prozent der Teilgrösse. Wird bei weiteren Iterationen gesenkt.">Min. Mass (% Grösse)
               <input type="number" id="coneMin" value="2" min="0.05" max="50" step="0.5">
             </label>
-            <label title="Erlaubte relative Abweichung der Gesamtoberfläche.">Flächentol. (%)
+            <label class="lab-param" title="Erlaubte relative Abweichung der Gesamtoberfläche.">Flächentol. (%)
               <input type="number" id="coneRel" value="8" min="1" max="40" step="1">
             </label>
             <label class="inline pt">
@@ -1006,10 +1022,10 @@
         <div class="card row between">
           <div class="row">
             <strong class="pt">6 · <span class="badge prism">Extrusion</span></strong>
-            <label>Tol. max (% Grösse)
+            <label class="lab-param">Tol. max (% Grösse)
               <input type="number" id="prismTol" value="1" min="0.1" max="20" step="0.5">
             </label>
-            <label title="Untergrenze: kleinste zulässige Wandstärke / Ausdehnung / Radius in Prozent der Teilgrösse. Wird bei weiteren Iterationen gesenkt.">Min. Mass (% Grösse)
+            <label class="lab-param" title="Untergrenze: kleinste zulässige Wandstärke / Ausdehnung / Radius in Prozent der Teilgrösse. Wird bei weiteren Iterationen gesenkt.">Min. Mass (% Grösse)
               <input type="number" id="prismMin" value="2" min="0.05" max="50" step="0.5">
             </label>
             <label class="inline pt">
@@ -1027,26 +1043,26 @@
         <div class="card row between">
           <div class="row">
             <strong class="pt">7 · <span class="badge bend">Bogen</span></strong>
-            <label
+            <label class="lab-param"
               title="Kleinster Bogenwinkel, der noch erkannt wird. Der gemessene Winkel wird unverändert übernommen.">Min.
               Winkel (°)
               <input type="number" id="bendTolInput" value="10" min="3" max="90" step="1">
             </label>
-            <label>Tol. max (% Grösse)
+            <label class="lab-param">Tol. max (% Grösse)
               <input type="number" id="bendTolRel" value="1.5" min="0.1" max="20" step="0.5">
             </label>
-            <label
+            <label class="lab-param"
               title="Minimale Krümmung: Pfeilhöhe der Rohrachse in % des Rohrdurchmessers. Fast gerade Rohre (Zylinder) werden nicht als Bogen erkannt. Höher = strenger.">Min.
               Krümmung (% Ø)
               <input type="number" id="bendSagInput" value="3" min="0" max="50" step="1">
             </label>
-            <label title="Erlaubte Abweichung der Mesh-Oberfläche vom idealen Rohrbogen in %.">Flächentol. (%)
+            <label class="lab-param" title="Erlaubte Abweichung der Mesh-Oberfläche vom idealen Rohrbogen in %.">Flächentol. (%)
               <input type="number" id="bendAreaInput" value="25" min="5" max="60" step="5">
             </label>
-            <label title="Meshes mit mehr Vertices werden nicht auf Bögen geprüft.">Max. Vertices
+            <label class="lab-param" title="Meshes mit mehr Vertices werden nicht auf Bögen geprüft.">Max. Vertices
               <input type="number" id="bendMaxVInput" value="8000" min="100" max="50000" step="500">
             </label>
-            <label title="Zeitlimit pro Mesh in ms.">Zeitlimit (ms)
+            <label class="lab-param" title="Zeitlimit pro Mesh in ms.">Zeitlimit (ms)
               <input type="number" id="bendMsInput" value="120" min="20" max="5000" step="20">
             </label>
             <label class="inline pt">
@@ -1064,15 +1080,15 @@
         <div class="card row between">
           <div class="row">
             <strong class="pt">8 · <span class="badge revolve">Rotationskörper (360°)</span></strong>
-            <label
+            <label class="lab-param"
               title="Maximale Abweichung in % der kleinsten Ausdehnung des Teils. Gilt auch für Mindestgrössen-Prüfungen (2·Tol).">Tol. max
               (% Grösse)
               <input type="number" id="revTol" value="1" min="0.1" max="20" step="0.5">
             </label>
-            <label title="Untergrenze: kleinste zulässige Wandstärke / Ausdehnung / Radius in Prozent der Teilgrösse. Wird bei weiteren Iterationen gesenkt.">Min. Mass (% Grösse)
+            <label class="lab-param" title="Untergrenze: kleinste zulässige Wandstärke / Ausdehnung / Radius in Prozent der Teilgrösse. Wird bei weiteren Iterationen gesenkt.">Min. Mass (% Grösse)
               <input type="number" id="revMin" value="2" min="0.05" max="50" step="0.5">
             </label>
-            <label title="Erlaubte relative Abweichung der Gesamtoberfläche.">Flächentol. (%)
+            <label class="lab-param" title="Erlaubte relative Abweichung der Gesamtoberfläche.">Flächentol. (%)
               <input type="number" id="revRel" value="10" min="1" max="40" step="1">
             </label>
             <label class="inline pt">
@@ -1088,10 +1104,10 @@
         </div>
       </details>
 
-      <div class="card row between">
+      <div class="card row between" id="mergeCard">
         <div class="row">
           <strong class="pt">9 · Zusammenschweissen</strong>
-          <label
+          <label class="lab-param"
             title="Elemente mit mindestens so vielen verbleibenden Mesh-Items (nach Primitiv-Erkennung) werden pro Farbe/Style zu einem Mesh verschweisst. Instanzen, Mapped Items und parametrische Elemente bleiben unverändert.">Ab
             Items
             <input type="number" id="mergeThr" value="20" min="2" step="1">
@@ -1103,6 +1119,7 @@
         </div>
         <div class="row">
           <span class="status" id="mergeInfo"></span>
+          <button class="skipStageBtn" type="button" data-stage-skip hidden>Überspringen</button>
           <button id="btnMerge" class="stageBtn" disabled>Zusammenschweissen</button>
         </div>
       </div>
@@ -1110,7 +1127,7 @@
       <div class="card row between" id="restCard">
         <div class="row">
           <strong class="pt">10 · Restmesh</strong>
-          <label
+          <label class="lab-param"
             title="Elemente bzw. Instanz-Geometrien mit mindestens so vielen Dreiecken werden automatisch zur Decimation vorgeschlagen.">Schwellenwert
             (min. Dreiecke)
             <input type="number" id="thresholdInput" value="300" min="4" step="50">
@@ -1120,28 +1137,29 @@
             (Ziel %)
             <input type="number" id="baseRatioInput" value="75" min="5" max="95" step="5">
           </label>
-          <label
+          <label class="lab-param"
             title="Maximal erlaubte relative geometrische Abweichung bei der Mesh-Vereinfachung (z. B. 0.01 = 1 % der Objektgrösse).">Max.
             Fehler (rel.)
             <input type="number" id="errorInput" value="0.01" min="0.001" max="1" step="0.01">
           </label>
-          <label class="inline pt"
+          <label class="inline pt lab-param"
             title="Verwirft ersetzte Geometrien beim Export, wenn die neue STEP-Darstellung weniger als 5 % Speicher einsparen würde.">
             <input type="checkbox" id="chkOnlyIfSmaller">
             Nur ersetzen, wenn Datei kleiner wird
           </label>
-          <label class="inline pt"
+          <label class="inline pt lab-param"
             title="Wandelt nicht-parametrische Brep- und Flächenmodelle beim Export auch ohne Dreiecksreduktion ins kompaktere IfcTriangulatedFaceSet um.">
             <input type="checkbox" id="chkConvertBrep" checked>
             Brep → TriangulatedFaceSet
           </label>
-          <label
+          <label class="lab-param"
             title="Toleranz-Faktor für Primitiv-Erkennung bei Brep-/Flächenmodell-Items (1 = wie Mesh).">Brep-Toleranz ×
             <input type="number" id="brepTolFactor" value="2" min="1" max="8" step="0.5">
           </label>
         </div>
         <div class="row">
           <span class="status" id="stRest" hidden></span>
+          <button class="skipStageBtn" type="button" data-stage-skip hidden>Überspringen</button>
           <button id="btnSuggest" disabled>Vorschlag neu berechnen</button>
           <button id="btnApply" class="primary" disabled>Restmesh dezimieren</button>
           <button id="btnCancel" hidden>Abbrechen</button>
@@ -1151,7 +1169,7 @@
       <div class="card row between" id="roundCard">
         <div class="row">
           <strong class="pt">Geometrie-Iterationen</strong>
-          <label
+          <label class="lab-param"
             title="Weitere Iteration der Primitiv-Erkennung (Formen 1–7) mit lockerer Toleranz. Nur noch nicht erkannte Restmeshes werden geprüft. Faktor multipliziert alle Basis-Toleranzen kumulativ.">Toleranz-Faktor
             ×
             <input type="number" id="roundFactor" value="2" min="1" max="8" step="0.5">
@@ -1159,6 +1177,7 @@
         </div>
         <div class="row">
           <span class="status" id="roundInfo"></span>
+          <button class="skipStageBtn" type="button" data-stage-skip hidden>Überspringen</button>
           <button id="btnRound" class="iteration" disabled>Nächste Iteration</button>
           <button id="btnReset" type="button" disabled
             title="Primitiv-Ersetzungen entfernen und auf Runde 0 zurücksetzen. Mesh-Dezimierungen bleiben erhalten.">Reset</button>
@@ -1547,12 +1566,23 @@ async function loadModel(id, file) {
     }
   } catch {}
   const typeList = [...typeCnt.entries()].sort((x, y) => y[1] - x[1]);
-  let doneProd = 0;
-  const addMesh = fm => { processFlatMesh(fm); if (typeof fm.delete === 'function') fm.delete(); };
+  let doneProd = 0, currentTypeName = '';
+  const addMesh = (fm, index, typeCount) => {
+    if (Number.isInteger(index) && Number.isInteger(typeCount)) {
+      self.postMessage({
+        id,
+        type: 'progress',
+        message: `Geometrie wird berechnet: ${currentTypeName} · ${(doneProd + Math.min(index + 1, typeCount)).toLocaleString('de-CH')} / ${prodCount.toLocaleString('de-CH')} Produkte · ${elements.length.toLocaleString('de-CH')} Elemente`
+      });
+    }
+    try { processFlatMesh(fm); }
+    finally { if (typeof fm.delete === 'function') fm.delete(); }
+  };
   for (const [t, c] of typeList) {
     const tn = String(ifcApi.GetNameFromTypeCode(t) || t);
+    currentTypeName = tn;
     self.postMessage({ id, type: 'progress', message: `Geometrie wird berechnet: ${tn} · ${doneProd.toLocaleString('de-CH')} / ${prodCount.toLocaleString('de-CH')} Produkte · ${elements.length.toLocaleString('de-CH')} Elemente` });
-    try { ifcApi.StreamAllMeshesWithTypes(modelID, [t], addMesh); }
+    try { ifcApi.StreamAllMeshesWithTypes(modelID, [t], (fm, index) => addMesh(fm, index, c)); }
     catch (e) { streamErrs++; if (!streamErr0) streamErr0 = e.message || String(e); }
     doneProd += c;
   }
@@ -1786,6 +1816,18 @@ self.onmessage = async event => {
       vpAfter.scene.background = background;
       needsRender = true;
     };
+
+    const labToggle = $('labToggle');
+    if (labToggle) {
+      labToggle.onclick = event => {
+        event.stopPropagation();
+        const on = document.documentElement.dataset.lab !== 'on';
+        document.documentElement.dataset.lab = on ? 'on' : '';
+        labToggle.classList.toggle('active', on);
+        labToggle.setAttribute('aria-pressed', String(on));
+      };
+    }
+
 
     function pickAt(vp, ev) {
       const geo = vp.mesh.geometry, all = geo.userData.all;
@@ -2191,8 +2233,18 @@ self.onmessage = async event => {
       autoGroupOf = new Map();
       if (beforeAllGeo) { beforeAllGeo.geo.dispose(); beforeAllGeo = null; }
       originAll = null;
-      lst('IFC wird stückweise im Worker eingelesen (OpenModelFromCallback)...');
-      const result = await requestIfcWorker('load', { file }, message => lst(message));
+      let progressMessage = 'IFC wird stückweise im Worker eingelesen (OpenModelFromCallback)...';
+      lst(progressMessage);
+      const progressTimer = setInterval(() => lst(progressMessage), 1000);
+      let result;
+      try {
+        result = await requestIfcWorker('load', { file }, message => {
+          progressMessage = message;
+          lst(message);
+        });
+      } finally {
+        clearInterval(progressTimer);
+      }
       schemaName = result.schemaName;
       $('exportSchema').value = /^IFC4X3/i.test(schemaName) ? 'IFC4.3' : 'IFC4';
       unitScale = result.unitScale;
@@ -7640,7 +7692,7 @@ self.onmessage = async event => {
       'Name':'Name','Vorher':'Before','Nachher':'After','ID filtern':'Filter ID','IFC-Typ filtern':'Filter IFC type',
       'Geo-Typ filtern':'Filter geometry type','Ersatz filtern':'Filter replacement','Iteration filtern':'Filter iteration',
       'Name filtern':'Filter name','Dreiecke vorher filtern':'Filter triangles before','Ziel-Prozent filtern':'Filter target percentage',
-      'Dreiecke nachher filtern':'Filter triangles after','Hellmodus aktivieren':'Enable light mode','Dunkelmodus aktivieren':'Enable dark mode',
+      'Dreiecke nachher filtern':'Filter triangles after','Hellmodus aktivieren':'Enable light mode','Dunkelmodus aktivieren':'Enable dark mode','Labor':'Lab',
       'Box':'Box','Hohlbox':'Hollow box','Zylinder':'Cylinder','Hohlzylinder':'Hollow cylinder','Kegel':'Cone',
       'Extrusion':'Extrusion','Bogen':'Bend','Rotationskörper':'Revolved solid','Brep → TriangulatedFaceSet':'Brep → TriangulatedFaceSet'
     };
