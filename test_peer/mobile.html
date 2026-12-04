@@ -11,6 +11,15 @@
     button:disabled { background: #9ca3af; cursor: not-allowed; }
     input { width: 100%; padding: 12px; font-size: 16px; box-sizing: border-box; margin-top: 15px; border: 1px solid #ccc; border-radius: 8px; }
   </style>
+
+  <!-- Importmap für ES-Module -->
+  <script type="importmap">
+  {
+    "imports": {
+      "peerjs": "https://jsdelivr.net"
+    }
+  }
+  </script>
 </head>
 <body>
 
@@ -23,14 +32,14 @@
   <input type="text" id="textInput" placeholder="Nachricht an Desktop..." disabled>
   <button id="sendTextBtn" disabled>Text senden</button>
 
-  <script src="https://jsdelivr.net"></script>
+  <!-- Hauptskript als ES-Modul -->
+  <script type="module">
+    import { Peer } from 'peerjs';
 
-  <script>
     const statusEl = document.getElementById('status');
     const buttons = document.querySelectorAll('button');
     const textInput = document.getElementById('textInput');
     
-    // ID aus der URL auslesen (?id=...)
     const urlParams = new URLSearchParams(window.location.search);
     const desktopId = urlParams.get('id');
 
@@ -42,13 +51,11 @@
       let conn;
 
       peer.on('open', () => {
-        // Direkt mit der Desktop-ID verbinden
         conn = peer.connect(desktopId);
 
         conn.on('open', () => {
           statusEl.textContent = 'Verbunden! Bereit zum Senden.';
           statusEl.style.color = '#16a34a';
-          // Eingabefelder aktivieren
           buttons.forEach(btn => btn.disabled = false);
           textInput.disabled = false;
         });
@@ -60,7 +67,6 @@
         });
       });
 
-      // Steuerungs-Buttons
       document.querySelectorAll('.action-btn').forEach(btn => {
         btn.addEventListener('click', () => {
           if (conn && conn.open) {
@@ -69,7 +75,6 @@
         });
       });
 
-      // Text senden
       document.getElementById('sendTextBtn').addEventListener('click', () => {
         if (conn && conn.open && textInput.value.trim() !== '') {
           conn.send({ typ: 'Text', wert: textInput.value });
