@@ -110,6 +110,13 @@
       pointer-events: auto !important;
     }
 
+    .flow.locked .card.running input,
+    .flow.locked .card.running select,
+    .flow.locked .card.running textarea,
+    .flow.locked .card.running label:not(.stage-active-toggle) {
+      pointer-events: none !important;
+    }
+
     @keyframes glow {
       from {
         box-shadow: 0 0 2px var(--accent);
@@ -362,7 +369,7 @@
     .lab-btn {
       min-width: 42px;
       padding: 7px 9px;
-      font-size: .78rem;
+      font-size: 1.2rem;
     }
     .lab-btn.active {
       background: var(--accent);
@@ -702,8 +709,19 @@
       user-select: none;
     }
 
-    details.grp {
-      margin-bottom: 4px;
+    #primitiveSection {
+      display: contents;
+    }
+
+    .flow .card:focus-within {
+      border-color: var(--accent);
+    }
+
+    button:focus-visible,
+    input:focus-visible,
+    select:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
     }
 
     .viewers {
@@ -766,11 +784,30 @@
     }
 
     .flow .card.dim {
-      opacity: .35;
+      position: relative;
+      opacity: 1;
+    }
+
+    .flow .card.dim::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: 1;
+      border-radius: inherit;
+      background: rgba(127, 127, 127, .32);
+      pointer-events: none;
     }
 
     .flow .card {
       transition: opacity .4s;
+    }
+
+    .flow.locked label.stage-active-toggle {
+      position: relative;
+      z-index: 2;
+      pointer-events: auto;
+      color: var(--text);
+      border-bottom-color: var(--accent);
     }
 
     .prog {
@@ -826,7 +863,7 @@
       <div class="title-header">
         <h1>IFC Optimizer</h1>
         <div class="header-controls">
-          <button id="labToggle" class="lab-btn" type="button" aria-label="Labor" title="Labor" aria-pressed="false">labor</button>
+          <button id="labToggle" class="lab-btn" type="button" aria-label="Labor" title="Labor" aria-pressed="false">🔬</button>
           <div class="language-toggle" role="group" aria-label="Sprache">
             <button id="langDE" type="button" class="lang-btn active" aria-pressed="true">de</button>
             <button id="langEN" type="button" class="lang-btn" aria-pressed="false">en</button>
@@ -845,6 +882,7 @@
       <div class="type-summary" id="typeSummary" hidden></div>
       <div class="status" id="stLoad" hidden></div>
       <div class="prog" id="prog" hidden><span></span></div>
+      <button id="startAnalysisBtn" class="primary" type="button" hidden disabled>Starten</button>
     </div>
 
     <div class="flow locked" id="flow">
@@ -879,11 +917,7 @@
         <span class="status" id="stGen" hidden></span>
       </div>
 
-      <details class="grp" id="primitiveSection" open>
-        <summary>Primitiv-Erkennung (1 <span class="badge box">Box</span> · 2 <span
-            class="badge hbox">Hohlbox</span> · 3 <span class="badge cylinder">Zylinder</span> · 4 <span class="badge hollow">Hohlzylinder</span> · 5 <span
-            class="badge cone">Kegel</span> · 6 <span class="badge prism">Extrusion</span> · 7 <span
-            class="badge bend">Bogen</span> · 8 <span class="badge revolve">Rotationskörper</span>)</summary>
+      <div id="primitiveSection" class="grp">
         <div class="card row between">
           <div class="row">
             <strong class="pt">1 · <span class="badge box">Box</span></strong>
@@ -893,7 +927,7 @@
             <label class="lab-param" title="Untergrenze: kleinste zulässige Wandstärke / Ausdehnung / Radius in Prozent der Teilgrösse. Wird bei weiteren Iterationen gesenkt.">Min. Mass (% Grösse)
               <input type="number" id="boxMin" value="2" min="0.05" max="50" step="0.5">
             </label>
-            <label class="inline pt">
+            <label class="inline pt stage-active-toggle">
               <input type="checkbox" id="chkBox" checked>
               Aktiv
             </label>
@@ -924,7 +958,7 @@
             <label class="lab-param" title="Erlaubte relative Flächenabweichung der Wand- und Bodenflächen.">Flächentol. (%)
               <input type="number" id="hboxRel" value="3" min="1" max="40" step="1">
             </label>
-            <label class="inline pt">
+            <label class="inline pt stage-active-toggle">
               <input type="checkbox" id="chkHbox" checked>
               Aktiv
             </label>
@@ -950,7 +984,7 @@
               (%)
               <input type="number" id="cylRelInput" value="8" min="1" max="40" step="1">
             </label>
-            <label class="inline pt">
+            <label class="inline pt stage-active-toggle">
               <input type="checkbox" id="chkCyl" checked>
               Aktiv
             </label>
@@ -981,7 +1015,7 @@
             <label class="lab-param" title="Erlaubte relative Flächenabweichung bei Deckel- und Mantelflächen.">Flächentol. (%)
               <input type="number" id="hollowRel" value="8" min="1" max="40" step="1">
             </label>
-            <label class="inline pt">
+            <label class="inline pt stage-active-toggle">
               <input type="checkbox" id="chkHollow" checked>
               Aktiv
             </label>
@@ -1007,7 +1041,7 @@
             <label class="lab-param" title="Erlaubte relative Abweichung der Gesamtoberfläche.">Flächentol. (%)
               <input type="number" id="coneRel" value="8" min="1" max="40" step="1">
             </label>
-            <label class="inline pt">
+            <label class="inline pt stage-active-toggle">
               <input type="checkbox" id="chkCone" checked>
               Aktiv
             </label>
@@ -1028,7 +1062,7 @@
             <label class="lab-param" title="Untergrenze: kleinste zulässige Wandstärke / Ausdehnung / Radius in Prozent der Teilgrösse. Wird bei weiteren Iterationen gesenkt.">Min. Mass (% Grösse)
               <input type="number" id="prismMin" value="2" min="0.05" max="50" step="0.5">
             </label>
-            <label class="inline pt">
+            <label class="inline pt stage-active-toggle">
               <input type="checkbox" id="chkPrism" checked>
               Aktiv
             </label>
@@ -1065,7 +1099,7 @@
             <label class="lab-param" title="Zeitlimit pro Mesh in ms.">Zeitlimit (ms)
               <input type="number" id="bendMsInput" value="120" min="20" max="5000" step="20">
             </label>
-            <label class="inline pt">
+            <label class="inline pt stage-active-toggle">
               <input type="checkbox" id="chkDetectBends" checked>
               Aktiv
             </label>
@@ -1091,7 +1125,7 @@
             <label class="lab-param" title="Erlaubte relative Abweichung der Gesamtoberfläche.">Flächentol. (%)
               <input type="number" id="revRel" value="10" min="1" max="40" step="1">
             </label>
-            <label class="inline pt">
+            <label class="inline pt stage-active-toggle">
               <input type="checkbox" id="chkRev" checked>
               Aktiv
             </label>
@@ -1102,7 +1136,7 @@
             <button id="btnRev" class="stageBtn" disabled>Rotationskörper erkennen</button>
           </div>
         </div>
-      </details>
+      </div>
 
       <div class="card row between" id="mergeCard">
         <div class="row">
@@ -1112,7 +1146,7 @@
             Items
             <input type="number" id="mergeThr" value="20" min="2" step="1">
           </label>
-          <label class="inline pt">
+          <label class="inline pt stage-active-toggle">
             <input type="checkbox" id="chkMerge" checked>
             Aktiv
           </label>
@@ -1160,8 +1194,8 @@
         <div class="row">
           <span class="status" id="stRest" hidden></span>
           <button class="skipStageBtn" type="button" data-stage-skip hidden>Überspringen</button>
-          <button id="btnSuggest" disabled>Vorschlag neu berechnen</button>
-          <button id="btnApply" class="primary" disabled>Restmesh dezimieren</button>
+          <button id="btnApply" class="primary" disabled>Dezimieren</button>
+          <button id="btnSuggest" disabled>Reset</button>
           <button id="btnCancel" hidden>Abbrechen</button>
         </div>
       </div>
@@ -1186,7 +1220,7 @@
 
       <div class="card">
         <div class="row between" style="margin-bottom:12px;">
-          <strong>10 · Ergebnis &amp; Export</strong>
+          <strong>11 · Ergebnis &amp; Export</strong>
           <div class="row export-actions">
             <label>Export-Schema
               <select id="exportSchema">
@@ -2195,11 +2229,14 @@ self.onmessage = async event => {
       if (!ready) { setStatus('Initialisierung läuft, bitte kurz warten.'); return; }
       if (loading) return;
       loading = true;
+      analysisComplete = false;
       setCtx('stLoad');
       $('flow').classList.add('locked');
       dimAll();
       roundNo = 0; roundMult = 1; roundRemain = 0; updateRoundUI();
       $('prog').hidden = false;
+      $('startAnalysisBtn').hidden = true;
+      $('startAnalysisBtn').disabled = true;
       document.querySelectorAll('.stageBtn,#btnRound,#btnReset,#btnApply,#btnSuggest,#btnExport').forEach(x => { x.disabled = true; });
       try { await loadFile0(file); }
       catch (e) {
@@ -2261,8 +2298,31 @@ self.onmessage = async event => {
 
       $('fileInfo').textContent = `${file.name} — ${(file.size / 1048576).toFixed(2)} MB — ${elements.length.toLocaleString('de-CH')} Elemente`;
       if ($('schemaMain')) $('schemaMain').innerHTML = `<span class="prev">${schemaName} / ${unitScale} m</span><span class="arrow">→</span><span class="next">${$('exportSchema').value || 'IFC4'}</span>`;
+      $('sizeInfo').textContent = elements.length ? 'IFC geladen. IFC-Typ-Anteile werden analysiert…' : 'Keine Geometrie-Meshes geladen.';
+      $('startAnalysisBtn').hidden = !elements.length;
+      $('startAnalysisBtn').disabled = !elements.length;
+      $('flow').classList.add('locked');
+      setStatus(!elements.length ? 'Keine Geometrie-Meshes geladen.' + (streamErrs ? ' Fehler: ' + streamErr0 : '') : streamErrs ? `Fehler: ${streamErrs} Typ-Gruppen konnten nicht vollständig geladen werden (${streamErr0})` : '');
       if (elements.length) {
-        try { await analyzeFileSize(); } catch (e) { console.warn(e); $('sizeInfo').textContent = 'Grössenanalyse fehlgeschlagen: ' + (e.message || e); }
+        try {
+          await analyzeFileSize();
+          $('sizeInfo').textContent = 'IFC-Typ-Anteile analysiert. Optimierung bereit.';
+        } catch (e) {
+          console.warn(e);
+          $('sizeInfo').textContent = 'IFC geladen. Typ-Analyse fehlgeschlagen: ' + (e.message || e);
+        }
+      }
+    }
+
+    let analysisRunning = false, analysisComplete = false;
+    $('startAnalysisBtn').onclick = async () => {
+      if (analysisRunning || !elements.length) return;
+      analysisRunning = true;
+      $('startAnalysisBtn').disabled = true;
+      setBusy(true);
+      $('startAnalysisBtn').textContent = 'Erkennung läuft…';
+      $('prog').hidden = false;
+      try {
         lit('chkProtectParametric');
         lst('Primitive werden erkannt (Fortschritt im Abschnitt Primitiv-Erkennung)');
         await detectPipeline();
@@ -2270,18 +2330,27 @@ self.onmessage = async event => {
         updateStats();
         renderTable();
         update3DPreview(false);
+        $('btnSuggest').disabled = false;
+        $('btnApply').disabled = false;
+        $('btnReset').disabled = false;
+        $('btnSelectSuggested').disabled = false;
+        $('btnSelectNone').disabled = false;
+        analysisComplete = true;
+        $('btnExport').disabled = false;
+        $('flow').classList.remove('locked');
+        litAll();
+        $('startAnalysisBtn').hidden = true;
+      } catch (e) {
+        console.error(e);
+        setStatus('Fehler bei der Geometrie-Analyse: ' + (e.message || e));
+        $('startAnalysisBtn').disabled = false;
+        $('startAnalysisBtn').textContent = 'Erneut starten';
+      } finally {
+        analysisRunning = false;
+        $('prog').hidden = true;
+        setBusy(false, analysisComplete);
       }
-      $('btnSuggest').disabled = elements.length === 0;
-      $('btnApply').disabled = elements.length === 0;
-      $('btnReset').disabled = elements.length === 0;
-      $('btnSelectSuggested').disabled = elements.length === 0;
-      $('btnSelectNone').disabled = elements.length === 0;
-      document.querySelectorAll('.stageBtn').forEach(x => { x.disabled = elements.length === 0; });
-      $('btnExport').disabled = elements.length === 0;
-      $('flow').classList.toggle('locked', !elements.length);
-      if (elements.length) litAll();
-      setStatus(!elements.length ? 'Keine Geometrie-Meshes geladen.' + (streamErrs ? ' Fehler: ' + streamErr0 : '') : streamErrs ? `Fehler: ${streamErrs} Typ-Gruppen konnten nicht vollständig geladen werden (${streamErr0})` : '');
-    }
+    };
 
     const tick = () => new Promise(r => setTimeout(r));
     const giPrims = gi => gi.prim ? [gi.prim] : (gi.mprims || []);
@@ -3753,10 +3822,15 @@ self.onmessage = async event => {
       mcard.classList.remove('running');
       info.textContent = `Items ${b.toLocaleString('de-CH')} → ${a.toLocaleString('de-CH')} (${nEl} Elem.)` + (nEl ? '' : ` · max. ${maxRest} Rest-Items${nGi ? `, ${nGi} Instanz-Elem. übersprungen` : ''}`);
     }
-    async function detectPipeline(scroll = true, mode = 'reset') {
+    async function detectPipeline(scroll = true, mode = 'reset', onlyStage = null) {
       if (scroll) {
         $('primitiveSection').open = true;
         $('primitiveSection').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+      if (onlyStage) {
+        const msg = await detectAllPrimitives('keep', onlyStage);
+        if (scroll) $(STAGE_UI[onlyStage].chk).closest('.card').scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return msg;
       }
       unmergeAll();
       prepMerge();
@@ -5008,7 +5082,7 @@ self.onmessage = async event => {
       return out;
     }
 
-    async function detectAllPrimitives(mode = 'reset') {
+    async function detectAllPrimitives(mode = 'reset', onlyStage = null) {
       const st = stageOpts();
       const on = Object.keys(st).length > 0;
       $('chkDetectPrimitives').checked = on;
@@ -5021,8 +5095,8 @@ self.onmessage = async event => {
         return '';
       }
       if (mode === 'reset') { primGen++; roundNo = 0; roundMult = 1; }
-      const doRound = mode === 'next' || roundNo === 0;
-      if (doRound) { if (mode === 'next') roundMult *= roundFactorVal(); roundNo++; }
+      const doRound = Boolean(onlyStage) || mode === 'next' || roundNo === 0;
+      if (doRound) { if (mode === 'next') roundMult *= roundFactorVal(); if (!onlyStage || !roundNo) roundNo++; }
       const units = [], elUnits = [], giUnits = [];
       for (const el of elements) {
         if (el.isParametric || viaGi(el) || SKIP_TYPES.has(el.ifcType) || el.subMeshes.some(s => s.solid)) continue;
@@ -5060,7 +5134,7 @@ self.onmessage = async event => {
         if (d && d.gen === primGen) { u.prim = d.prim; u.round = d.round; } else remaining.push(u);
       }
       if (doRound) roundRemainBefore = remaining.length;
-      for (const k of STAGES) {
+      for (const k of (onlyStage ? [onlyStage] : STAGES)) {
         const o0 = st[k];
         if (!o0 || !doRound) { lit(STAGE_UI[k].chk); continue; }
         const o = scaleStage(k, o0, roundMult);
@@ -5921,59 +5995,65 @@ self.onmessage = async event => {
       tbody.appendChild(frag);
     }
 
-    const recompute = async (allowPrimitiveExport = false, mode = 'reset') => {
+    const recompute = async (allowPrimitiveExport = false, mode = 'reset', onlyStage = null) => {
       if (!elements.length) return;
       setCtx('stGen');
-      await detectPipeline(mode === 'reset', mode);
+      await detectPipeline(!onlyStage && mode === 'reset', mode, onlyStage);
       applyThresholdSuggestions();
       updateStats();
       renderTable();
       update3DPreview(false);
-      if (allowPrimitiveExport) {
-        $('btnExport').disabled = elements.length === 0;
-      }
+      if (allowPrimitiveExport) $('btnExport').disabled = elements.length === 0;
       else markDirty();
       updateStageInfo();
     };
-    for (const id of ['chkProtectParametric', 'chkSkipMapped', 'chkInstAware', 'chkAutoInst']) $(id).onchange = () => recompute();
-    for (const id of ['thresholdInput', 'baseRatioInput']) $(id).onchange = () => recompute(false, 'keep');
-    $('btnSuggest').onclick = () => recompute(false, 'keep');
-    const runRecompute = async (k, mode = 'reset') => {
+    const refreshSuggestions = () => {
       if (!elements.length) return;
-      if (k !== 'merge') {
-        const primitiveSection = $('primitiveSection');
-        if (primitiveSection) {
-          primitiveSection.open = true;
-        }
-      }
+      applyThresholdSuggestions();
+      updateStats();
+      renderTable();
+    };
+    for (const id of ['chkProtectParametric', 'chkSkipMapped', 'chkInstAware', 'chkAutoInst', 'chkSplit', 'chkMerge']) $(id).onchange = () => {};
+    for (const id of ['thresholdInput', 'baseRatioInput']) $(id).onchange = refreshSuggestions;
+    $('btnSuggest').onclick = refreshSuggestions;
+    const runRecompute = async (k, mode = 'reset') => {
+      if (!elements.length || !analysisComplete || isBusy) return;
+      const onlyStage = STAGES.includes(k) ? k : null;
+      if (onlyStage) $('primitiveSection').open = true;
       cancelFlag = false; skipStageFlag = false;
       setBusy(true);
       let succeeded = false;
       try {
-        await recompute(Boolean(k), mode);
+        await recompute(Boolean(k), onlyStage ? 'keep' : mode, onlyStage);
         succeeded = true;
       } catch (e) {
         console.error(e);
         setStatus('Fehler: ' + (e.message || e));
       } finally {
         document.querySelectorAll('.card.running').forEach(c => c.classList.remove('running'));
-        setBusy(false, succeeded && Boolean(k));
+        setBusy(false, analysisComplete);
       }
     };
     for (const k of STAGES) {
       const u = STAGE_UI[k];
-      $(u.chk).onchange = () => runRecompute();
-      for (const id of u.inp) $(id).onchange = () => { if ($(u.chk).checked) runRecompute(); };
-      $(u.btn).onclick = () => { $(u.chk).checked = true; runRecompute(k); };
+      $(u.chk).onchange = updateStageInfo;
+      for (const id of u.inp) $(id).onchange = () => {};
+      $(u.btn).onclick = () => { $(u.chk).checked = true; updateStageInfo(); runRecompute(k, 'stage'); };
     }
     $('btnRound').onclick = () => runRecompute('round', 'next');
     $('btnReset').onclick = resetPrimitiveReplacements;
     $('roundFactor').onchange = updateRoundUI;
-    $('chkSplit').onchange = () => runRecompute();
-    $('chkMerge').onchange = () => runRecompute();
-    $('mergeThr').onchange = () => { if ($('chkMerge').checked) runRecompute(); };
-    $('btnMerge').onclick = () => { $('chkMerge').checked = true; runRecompute('merge'); };
-    $('brepTolFactor').onchange = () => { if (elements.length) runRecompute(); };
+    $('mergeThr').onchange = () => {};
+    $('btnMerge').onclick = async () => {
+      if (!elements.length || !analysisComplete || isBusy) return;
+      cancelFlag = false; skipStageFlag = false; setBusy(true);
+      try {
+        unmergeAll(); prepMerge(); await applyMerge();
+        updateStats(); renderTable(); update3DPreview(false); markDirty();
+      } catch (e) { console.error(e); setStatus('Fehler: ' + (e.message || e)); }
+      finally { document.querySelectorAll('.card.running').forEach(c => c.classList.remove('running')); setBusy(false, analysisComplete); }
+    };
+    $('brepTolFactor').onchange = () => {};
     $('chkTintPrims').onchange = () => { update3DPreview(false); needsRender = true; };
     let filterTimer = null;
     document.querySelectorAll('[data-table-filter]').forEach(input => {
@@ -5996,7 +6076,7 @@ self.onmessage = async event => {
     });
     $('errorInput').onchange = () => { if (elements.length) markDirty(); };
     $('chkConvertBrep').onchange = () => updateStats();
-    $('chkOnlyIfSmaller').onchange = () => { for (const el of elements) el.appliedKey = null; if (elements.length) recompute(false, 'keep'); };
+    $('chkOnlyIfSmaller').onchange = () => { for (const el of elements) el.appliedKey = null; refreshSuggestions(); };
     $('chkAll').onchange = e => {
       for (const el of elements) {
         el.selected = e.target.checked;
@@ -6201,10 +6281,13 @@ self.onmessage = async event => {
 
     function setBusy(b, allowPrimitiveExport = false) {
       isBusy = b;
-      $('btnApply').disabled = b;
-      $('btnSuggest').disabled = b;
-      $('btnReset').disabled = b || loading || !elements.length;
-      document.querySelectorAll('.stageBtn').forEach(x => { x.disabled = b; });
+      $('flow').classList.toggle('locked', b || !analysisComplete);
+      document.querySelectorAll('.stage-active-toggle input').forEach(x => { x.disabled = b; });
+      $('btnApply').disabled = b || !analysisComplete;
+      $('btnSuggest').disabled = b || !analysisComplete;
+      $('btnReset').disabled = b || loading || !elements.length || !analysisComplete;
+      document.querySelectorAll('.stageBtn').forEach(x => { x.disabled = b || !analysisComplete; });
+      $('btnMerge').disabled = b || !analysisComplete;
       $('btnExport').disabled = b || !allowPrimitiveExport;
       $('btnCancel').hidden = !b;
       if (!b) document.querySelectorAll('[data-stage-skip]').forEach(btn => { btn.hidden = true; });
@@ -7665,7 +7748,7 @@ self.onmessage = async event => {
   (() => {
     const translations = {
       'IFC-Datei hier ablegen':'Drop IFC file here','oder klicken zum Auswählen':'or click to browse',
-      'Geometrie-Analyse':'Geometry analysis','Noch keine Analyse vorhanden':'No analysis available yet',
+      'Geometrie-Analyse':'Geometry analysis','Starten':'Start','Erneut starten':'Start again','Noch keine Analyse vorhanden':'No analysis available yet',
       'Allgemein':'General','Instanzen gemeinsam bearbeiten':'Process instances together',
       'Identische Geometrien instanziieren':'Instance identical geometries','Punkte 1 mm & STEP deduplizieren':'Deduplicate points (1 mm) & STEP data',
       'Mehrteilige Meshes zerlegen':'Split multi-part meshes','Primitiv-Erkennung':'Primitive detection',
@@ -7679,7 +7762,7 @@ self.onmessage = async event => {
       'Zusammenschweissen':'Weld together','Ab Items':'From items','Restmesh':'Remaining mesh',
       'Schwellenwert':'Threshold','(min. Dreiecke)':'(min. triangles)','Aggressivität':'Aggressiveness','(Ziel %)':'(target %)',
       'Max. Fehler (rel.)':'Max. error (rel.)','Nur ersetzen, wenn Datei kleiner wird':'Only replace if file gets smaller',
-      'Vorschlag neu berechnen':'Recalculate suggestion','Restmesh dezimieren':'Decimate remaining mesh','Abbrechen':'Cancel',
+      'Reset':'Reset','Dezimieren':'Decimate','Abbrechen':'Cancel',
       'Geometrie-Iterationen':'Geometry iterations','Toleranz-Faktor':'Tolerance factor','Nächste Iteration':'Next iteration',
       'Ergebnis & Export':'Result & export','Export-Schema':'Export schema','IFC exportieren':'Export IFC',
       'Dreiecke':'Triangles','Dateigröße (Schätzung)':'File size (estimate)','Parametrische Geometrien':'Parametric geometries',
