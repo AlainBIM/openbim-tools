@@ -10,6 +10,18 @@
     #status { font-weight: bold; color: #d97706; margin-bottom: 20px; }
     #log { background: #f3f4f6; padding: 15px; border-radius: 8px; min-height: 100px; text-align: left; font-family: monospace; }
   </style>
+
+  <!-- 1. Importmap für ES-Module -->
+  <script type="importmap">
+  {
+    "imports": {
+      "peerjs": "https://jsdelivr.net"
+    }
+  }
+  </script>
+
+  <!-- 2. QR-Code Bibliothek über Cloudflare CDN -->
+  <script src="https://cloudflare.com"></script>
 </head>
 <body>
 
@@ -23,26 +35,24 @@
   <h3>Empfangene Daten:</h3>
   <div id="log">Noch keine Nachrichten...</div>
 
-  <!-- PeerJS & QRCode.js über CDN laden -->
-  <script src="https://jsdelivr.net"></script>
-  <script src="https://cloudflare.com"></script>
+  <!-- 3. Hauptskript als ES-Modul -->
+  <script type="module">
+    import { Peer } from 'peerjs';
 
-  <script>
     const statusEl = document.getElementById('status');
     const logEl = document.getElementById('log');
     
-    // Peer ohne feste ID starten -> PeerJS vergibt eine zufällige, eindeutige ID
     const peer = new Peer();
 
     peer.on('open', (id) => {
       statusEl.textContent = 'Bereit! Warte auf Handy-Verbindung...';
       
-      // Baut automatisch den Link zur mobile.html im selben Ordner zusammen
+      // Link zur mobile.html im selben Ordner erstellen
       const mobileUrl = new URL('mobile.html', window.location.href);
       mobileUrl.searchParams.set('id', id);
 
-      // QR-Code generieren
-      new QRCode(document.getElementById('qrcode'), {
+      // QR-Code zeichnen (nutzt global geladenes QRCode von Cloudflare)
+      new window.QRCode(document.getElementById('qrcode'), {
         text: mobileUrl.toString(),
         width: 200,
         height: 200
@@ -51,11 +61,10 @@
       document.getElementById('link-preview').textContent = mobileUrl.toString();
     });
 
-    // Wenn sich das Handy verbindet:
     peer.on('connection', (conn) => {
       statusEl.textContent = 'Verbunden mit Handy!';
       statusEl.style.color = '#16a34a';
-      logEl.innerHTML = ''; // Platzhalter löschen
+      logEl.innerHTML = '';
 
       conn.on('data', (daten) => {
         const zeit = new Date().toLocaleTimeString();
