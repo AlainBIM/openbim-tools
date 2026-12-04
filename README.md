@@ -2,7 +2,7 @@
 
 Eine Sammlung kleiner, unabhängiger HTML/JavaScript-Werkzeuge zur Bearbeitung, Prüfung und Generierung von **IFC-Modellen** (OpenBIM).
 
-🌐 **Live-Übersicht starten:** [Hier klicken für die Web-App-Übersicht]([https://github.io](https://alainbim.github.io/openbim-tools/))
+🌐 **Live-Übersicht starten:** [Hier klicken für die Web-App-Übersicht](https://alainbim.github.io/openbim-tools/)
 
 ---
 
