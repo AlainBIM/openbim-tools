@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mobile UI (Sender)</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 400px; margin: 20px auto; text-align: center; padding: 0 20px; }
+    #status { font-weight: bold; color: #d97706; margin-bottom: 20px; }
+    button { width: 100%; padding: 16px; font-size: 18px; margin: 8px 0; border: none; border-radius: 8px; background: #2563eb; color: white; cursor: pointer; }
+    button:disabled { background: #9ca3af; cursor: not-allowed; }
+    input { width: 100%; padding: 12px; font-size: 16px; box-sizing: border-box; margin-top: 15px; border: 1px solid #ccc; border-radius: 8px; }
+  </style>
+</head>
+<body>
+
+  <h1>Mobile Controller</h1>
+  <div id="status">Verbinde mit Desktop...</div>
+
+  <button class="action-btn" data-cmd="ZURÜCK" disabled>⬅️ Zurück</button>
+  <button class="action-btn" data-cmd="WEITER" disabled>➡️ Weiter</button>
+
+  <input type="text" id="textInput" placeholder="Nachricht an Desktop..." disabled>
+  <button id="sendTextBtn" disabled>Text senden</button>
+
+  <script src="https://unpkg.com"></script>
+
+  <script>
+    const statusEl = document.getElementById('status');
+    const buttons = document.querySelectorAll('button');
+    const textInput = document.getElementById('textInput');
+    
+    // ID aus der URL auslesen (?id=...)
+    const urlParams = new URLSearchParams(window.location.search);
+    const desktopId = urlParams.get('id');
+
+    if (!desktopId) {
+      statusEl.textContent = 'Fehler: Keine Desktop-ID in der URL gefunden. Bitte QR-Code scannen!';
+      statusEl.style.color = '#dc2626';
+    } else {
+      const peer = new Peer();
+      let conn;
+
+      peer.on('open', () => {
+        // Direkt mit der Desktop-ID verbinden
+        conn = peer.connect(desktopId);
+
+        conn.on('open', () => {
+          statusEl.textContent = 'Verbunden! Bereit zum Senden.';
+          statusEl.style.color = '#16a34a';
+          // Eingabefelder aktivieren
+          buttons.forEach(btn => btn.disabled = false);
+          textInput.disabled = false;
+        });
+
+        conn.on('close', () => {
+          statusEl.textContent = 'Verbindung zum Desktop verloren.';
+          statusEl.style.color = '#dc2626';
+          buttons.forEach(btn => btn.disabled = true);
+        });
+      });
+
+      // Steuerungs-Buttons
+      document.querySelectorAll('.action-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (conn && conn.open) {
+            conn.send({ typ: 'Button', wert: btn.dataset.cmd });
+          }
+        });
+      });
+
+      // Text senden
+      document.getElementById('sendTextBtn').addEventListener('click', () => {
+        if (conn && conn.open && textInput.value.trim() !== '') {
+          conn.send({ typ: 'Text', wert: textInput.value });
+          textInput.value = '';
+        }
+      });
+    }
+  </script>
+</body>
+</html>
