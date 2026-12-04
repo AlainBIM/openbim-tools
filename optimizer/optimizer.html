@@ -810,6 +810,12 @@
       border-bottom-color: var(--accent);
     }
 
+    .flow.locked:not(:has(.card.running)) .card :is(label, input:not([hidden]), select) {
+      position: relative;
+      z-index: 2;
+      pointer-events: auto;
+    }
+
     .prog {
       height: 4px;
       background: var(--bg);
