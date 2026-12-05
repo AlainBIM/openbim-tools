@@ -5220,10 +5220,14 @@ self.onmessage = async event => {
     }
 
     function rigidPlacementFromMat(m, L_m) {
-      const axX = [m[0], -m[2], m[1]];
-      const axY = [m[4], -m[6], m[5]];
-      const axZ = [m[8], -m[10], m[9]];
-      if (Math.abs(Math.hypot(...axX) - 1) > 1e-3 || Math.abs(Math.hypot(...axY) - 1) > 1e-3 || Math.abs(Math.hypot(...axZ) - 1) > 1e-3) return null;
+      const rawX = [m[0], -m[2], m[1]];
+      const rawY = [m[4], -m[6], m[5]];
+      const rawZ = [m[8], -m[10], m[9]];
+      const scaleTol = unitScale * 1e-3;
+      if (Math.abs(Math.hypot(...rawX) - unitScale) > scaleTol ||
+        Math.abs(Math.hypot(...rawY) - unitScale) > scaleTol ||
+        Math.abs(Math.hypot(...rawZ) - unitScale) > scaleTol) return null;
+      const axX = vNorm(rawX), axY = vNorm(rawY), axZ = vNorm(rawZ);
       if (Math.abs(vDot(axX, axY)) > 1e-3 || Math.abs(vDot(axX, axZ)) > 1e-3 || Math.abs(vDot(axY, axZ)) > 1e-3) return null;
       if (vDot(axZ, vCross(axX, axY)) < 0.998) return null;
       const lx = L_m[0], ly = L_m[1], lz = L_m[2];
@@ -5232,6 +5236,9 @@ self.onmessage = async event => {
       const zw = m[2] * lx + m[6] * ly + m[10] * lz + m[14];
       return { loc: [xw / unitScale, -zw / unitScale, yw / unitScale], axis: vNorm(axZ), refDir: vNorm(axX) };
     }
+
+    const AUTO_INSTANCE_TOL = 0.0005 / unitScale;
+    const AUTO_INSTANCE_QUANT = 1 / AUTO_INSTANCE_TOL;
 
     function subMeshSignature(sm) {
       const v = sm.verts, idx = sm.indices;
@@ -5245,13 +5252,13 @@ self.onmessage = async event => {
       }
       let sx = 0, sy = 0, sz = 0;
       for (let i = 0; i < v.length; i += 6) {
-        sx = (sx + Math.round((v[i] - minX) * 2000) * 31) | 0;
-        sy = (sy + Math.round((v[i + 1] - minY) * 2000) * 37) | 0;
-        sz = (sz + Math.round((v[i + 2] - minZ) * 2000) * 41) | 0;
+        sx = (sx + Math.round((v[i] - minX) * AUTO_INSTANCE_QUANT) * 31) | 0;
+        sy = (sy + Math.round((v[i + 1] - minY) * AUTO_INSTANCE_QUANT) * 37) | 0;
+        sz = (sz + Math.round((v[i + 2] - minZ) * AUTO_INSTANCE_QUANT) * 41) | 0;
       }
       const c = sm.color;
       const ck = c ? `${c.x.toFixed(2)}_${c.y.toFixed(2)}_${c.z.toFixed(2)}_${c.w.toFixed(2)}` : 'def';
-      const dx = Math.round((maxX - minX) * 2000), dy = Math.round((maxY - minY) * 2000), dz = Math.round((maxZ - minZ) * 2000);
+      const dx = Math.round((maxX - minX) * AUTO_INSTANCE_QUANT), dy = Math.round((maxY - minY) * AUTO_INSTANCE_QUANT), dz = Math.round((maxZ - minZ) * AUTO_INSTANCE_QUANT);
       return { key: `${nV}_${nT}_${dx}_${dy}_${dz}_${sx}_${sy}_${sz}_${ck}`, min: [minX, minY, minZ] };
     }
 
@@ -5260,20 +5267,20 @@ self.onmessage = async event => {
       if (va.length !== vb.length || ia.length !== ib.length) return false;
       for (let i = 0; i < ia.length; i++) if (ia[i] !== ib[i]) return false;
       for (let i = 0; i < va.length; i += 6) {
-        if (Math.abs((va[i] - originA[0]) - (vb[i] - originB[0])) > 0.0005 ||
-          Math.abs((va[i + 1] - originA[1]) - (vb[i + 1] - originB[1])) > 0.0005 ||
-          Math.abs((va[i + 2] - originA[2]) - (vb[i + 2] - originB[2])) > 0.0005) return false;
+        if (Math.abs((va[i] - originA[0]) - (vb[i] - originB[0])) > AUTO_INSTANCE_TOL ||
+          Math.abs((va[i + 1] - originA[1]) - (vb[i + 1] - originB[1])) > AUTO_INSTANCE_TOL ||
+          Math.abs((va[i + 2] - originA[2]) - (vb[i + 2] - originB[2])) > AUTO_INSTANCE_TOL) return false;
       }
       return true;
     }
 
     function weldSubMeshLocal(sm, L_m) {
       const v = sm.verts, idx = sm.indices, u = unitScale;
-      const nV = v.length / 6, remap = new Uint32Array(nV), map = new Map(), pos = [];
+      const nV = v.length / 6, remap = new Uint32Array(nV), map = new Map(), pos = [], quant = 10000 * u;
       for (let i = 0; i < nV; i++) {
         const o = i * 6;
-        const lx = (v[o] - L_m[0]) / u, ly = (v[o + 1] - L_m[1]) / u, lz = (v[o + 2] - L_m[2]) / u;
-        const key = `${Math.round(lx * 10000)}_${Math.round(ly * 10000)}_${Math.round(lz * 10000)}`;
+        const lx = v[o] - L_m[0], ly = v[o + 1] - L_m[1], lz = v[o + 2] - L_m[2];
+        const key = `${Math.round(lx * quant)}_${Math.round(ly * quant)}_${Math.round(lz * quant)}`;
         let k = map.get(key);
         if (k === undefined) { k = pos.length / 3; map.set(key, k); pos.push(lx, ly, lz); }
         remap[i] = k;
