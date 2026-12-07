@@ -1188,7 +1188,7 @@
             Nur ersetzen, wenn Datei kleiner wird
           </label>
           <label class="inline pt lab-param"
-            title="Wandelt nicht-parametrische Brep- und Flächenmodelle beim Export auch ohne Dreiecksreduktion ins kompaktere IfcTriangulatedFaceSet um.">
+            title="Erkannte Primitive werden bevorzugt. Nicht erkannte Brep- und Flächenmodell-Geometrie wird beim Export auch ohne Dreiecksreduktion ins IfcTriangulatedFaceSet umgewandelt.">
             <input type="checkbox" id="chkConvertBrep" checked>
             Brep → TriangulatedFaceSet
           </label>
@@ -1275,7 +1275,8 @@
               <input type="checkbox" id="chkWireframe">
               Wireframe
             </label>
-            <button id="btnShowAll" disabled>Gesamtmodell zeigen</button>
+            <button id="btnShowAll">Gesamtmodell zeigen</button>
+            <button id="btnZoomVis">Auf Sichtbare zoomen</button>
           </div>
         </div>
         <div class="viewers" id="viewersBox">
@@ -1869,6 +1870,12 @@ self.onmessage = async event => {
     }
 
 
+    function clearIdFilter() {
+      if (idExact === null) return;
+      const f = document.querySelector('[data-table-filter="expressID"]');
+      if (f && f.value.trim() === String(idExact)) f.value = '';
+      idExact = null;
+    }
     function pickAt(vp, ev) {
       const geo = vp.mesh.geometry, all = geo.userData.all;
       if (!all || !all.length || !geo.index) return;
@@ -1876,19 +1883,37 @@ self.onmessage = async event => {
       const rc = new THREE.Raycaster();
       rc.setFromCamera(new THREE.Vector2((ev.clientX - rect.left) / rect.width * 2 - 1, -((ev.clientY - rect.top) / rect.height) * 2 + 1), vp.camera);
       const hit = rc.intersectObject(vp.mesh, false)[0];
-      if (!hit || !hit.face) return;
-      const vi = hit.face.a;
-      let lo = 0, hi = all.length - 1;
-      while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (all[mid].s <= vi) lo = mid; else hi = mid - 1; }
-      const r = all[lo];
-      if (!r || vi >= r.s + r.n) return;
-      pickedItem = { id: r.id, si: r.si == null ? null : r.si };
-      expandedRepItems.add(r.id);
-      renderTable();
-      if (!document.querySelector('#tbody tr.picked')) {
-        document.querySelectorAll('[data-table-filter]').forEach(i => { i.value = ''; });
-        renderTable();
+      let r = null;
+      if (hit && hit.face) {
+        const vi = hit.face.a;
+        let lo = 0, hi = all.length - 1;
+        while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (all[mid].s <= vi) lo = mid; else hi = mid - 1; }
+        if (all[lo] && vi < all[lo].s + all[lo].n) r = all[lo];
       }
+      let zoom = true;
+      if (!r) {
+        zoom = false;
+        if (viewItem) viewItem = null;
+        else if (focusedElementId !== null) { focusedElementId = null; clearIdFilter(); }
+        else return;
+      } else if (focusedElementId === null || focusedElementId !== r.id) {
+        clearIdFilter();
+        focusedElementId = r.id; viewItem = null;
+        const f = document.querySelector('[data-table-filter="expressID"]');
+        f.value = String(r.id); idExact = r.id;
+        expandedRepItems.add(r.id);
+      } else if (!viewItem) {
+        const el = elements.find(e => e.expressID === r.id);
+        const item = el && representationItemsFor(el).find(it => it.subMeshIndices.includes(r.si));
+        if (!item) return;
+        viewItem = { id: el.expressID, set: new Set(item.subMeshIndices), gid: item.gid, type: item.itemType };
+        expandedRepItems.add(r.id);
+      } else return;
+      renderTable();
+      update3DPreview(false);
+      if (zoom) fitCameraToGeo(vpBefore.mesh.geometry);
+      const a = document.querySelector('#tbody tr.active');
+      if (a) a.scrollIntoView({ block: 'nearest' });
     }
     for (const vp of [vpBefore, vpAfter]) {
       const cv = vp.renderer.domElement;
@@ -1954,10 +1979,13 @@ self.onmessage = async event => {
     };
     $('btnShowAll').onclick = () => {
       focusedElementId = null;
-      hl = null;
+      viewItem = null;
+      idExact = null;
+      document.querySelectorAll('[data-table-filter]').forEach(i => { i.value = ''; });
       renderTable();
       update3DPreview(true);
     };
+    $('btnZoomVis').onclick = () => fitCameraToGeo(vpBefore.mesh.geometry);
 
     async function init() {
       try {
@@ -2040,7 +2068,7 @@ self.onmessage = async event => {
       needsRender = true;
     }
 
-    let pickedItem = null;
+    let pickedItem = null, viewItem = null, idExact = null;
     let hl = null;
     const HL_COL = [1.0, 0.85, 0.1];
     const VIEW_BASE_COL = [0.82, 0.82, 0.82];
@@ -2050,12 +2078,19 @@ self.onmessage = async event => {
       let totalVerts = 0, totalIdx = 0;
       for (const el of targetElements) {
         if (useDecimated && (el.decimatedParts || el.instParts)) {
+          const vs = viewItem && viewItem.id === el.expressID ? viewItem.set : null, bi = Boolean(el.decimatedParts);
+          let k = 0;
           for (const p of (el.decimatedParts || el.instParts)) {
+            const ix = bi ? k++ : p.smi;
+            if (vs && !vs.has(ix)) continue;
             totalVerts += p.positions.length / 3;
             totalIdx += p.indices.length;
           }
         } else {
-          for (const sm of el.subMeshes) {
+          const vs = viewItem && viewItem.id === el.expressID ? viewItem.set : null;
+          for (let si = 0; si < el.subMeshes.length; si++) {
+            if (vs && !vs.has(si)) continue;
+            const sm = el.subMeshes[si];
             totalVerts += sm.verts.length / 6;
             totalIdx += sm.indices.length;
           }
@@ -2073,8 +2108,10 @@ self.onmessage = async event => {
       for (const el of targetElements) {
         if (useDecimated && (el.decimatedParts || el.instParts)) {
           const dp = el.decimatedParts || el.instParts, byIdx = Boolean(el.decimatedParts);
+          const vs = viewItem && viewItem.id === el.expressID ? viewItem.set : null;
           for (let pi = 0; pi < dp.length; pi++) {
             const p = dp[pi];
+            if (vs && !vs.has(byIdx ? pi : p.smi)) continue;
             const [cx, cy, cz] = p.center;
             const pLen = p.positions.length / 3;
             const isHl = hl && hl.id === el.expressID && hl.set.has(byIdx ? pi : p.smi);
@@ -2101,7 +2138,9 @@ self.onmessage = async event => {
             iOff += iLen;
           }
         } else {
+          const vs = viewItem && viewItem.id === el.expressID ? viewItem.set : null;
           for (let si = 0; si < el.subMeshes.length; si++) {
+            if (vs && !vs.has(si)) continue;
             const sm = el.subMeshes[si];
             const m = sm.mat;
             const flip = det3x3(m) < 0;
@@ -2172,24 +2211,10 @@ self.onmessage = async event => {
       vp.mesh.geometry = res.geo;
     }
 
-    function zoomToItem(el, item) {
+    function showItem(el, item) {
       focusedElementId = el.expressID;
-      hl = { id: el.expressID, set: new Set(item.subMeshIndices) };
+      viewItem = { id: el.expressID, set: new Set(item.subMeshIndices), gid: item.gid, type: item.itemType };
       update3DPreview(false);
-      const [ox, oy, oz] = computeTargetOrigin([el]);
-      const box = new THREE.Box3(), pt = new THREE.Vector3();
-      for (const i of item.subMeshIndices) {
-        const sm = el.subMeshes[i], m = sm.mat, v = sm.verts;
-        for (let o = 0; o < v.length; o += 6) {
-          const x = v[o], y = v[o + 1], z = v[o + 2];
-          box.expandByPoint(pt.set(m[0] * x + m[4] * y + m[8] * z + m[12] - ox, m[1] * x + m[5] * y + m[9] * z + m[13] - oy, m[2] * x + m[6] * y + m[10] * z + m[14] - oz));
-        }
-      }
-      if (box.isEmpty()) return;
-      const bs = box.getBoundingSphere(new THREE.Sphere());
-      bs.radius = Math.max(bs.radius, 1e-6);
-      fitCameraToGeo({ boundingSphere: bs });
-      needsRender = true;
     }
 
     function update3DPreview(resetCamera) {
@@ -2198,9 +2223,8 @@ self.onmessage = async event => {
       const base = viewFilter ? elements.filter(e => viewFilter.has(e.expressID)) : elements;
       const target = focused.length ? focused : base;
       $('viewScope').textContent = focused.length
-        ? `Element #${focused[0].expressID} (${focused[0].ifcType}${focused[0].name ? ' — ' + focused[0].name : ''})`
+        ? `Element #${focused[0].expressID} (${focused[0].ifcType}${focused[0].name ? ' — ' + focused[0].name : ''})` + (viewItem && viewItem.id === focused[0].expressID ? ` · Representation Item #${viewItem.gid ?? '—'} ${viewItem.type || ''}` : '')
         : viewFilter ? `Gefiltert (${base.length} von ${elements.length} Elementen)` : `Gesamtmodell (${elements.length} Elemente)`;
-      $('btnShowAll').disabled = focused.length === 0;
       if (!target.length) {
         for (const vp of [vpBefore, vpAfter]) setGeo(vp, { geo: new THREE.BufferGeometry(), tris: 0 });
         $('lblBefore').textContent = 'Vorher: 0 Dreiecke';
@@ -2227,6 +2251,13 @@ self.onmessage = async event => {
       $('lblAfter').textContent = `Nachher: ${resAfter.tris.toLocaleString('de-CH')} Dreiecke`;
 
       if (resetCamera) fitCameraToGeo(resBefore.geo);
+      else if (resBefore.geo.boundingSphere) {
+        const bs = resBefore.geo.boundingSphere;
+        for (const vp of [vpBefore, vpAfter]) {
+          const d = vp.camera.position.distanceTo(bs.center) + bs.radius * 2;
+          if (d > vp.camera.far) { vp.camera.far = d; vp.camera.updateProjectionMatrix(); }
+        }
+      }
       needsRender = true;
     }
 
@@ -2261,7 +2292,7 @@ self.onmessage = async event => {
       } finally { loading = false; fileInput.value = ''; $('prog').hidden = true; updateRoundUI(); }
     }
     async function loadFile0(file) {
-      pickedItem = null;
+      pickedItem = null; viewItem = null;
       if (!ready) return;
       $('dropZone').classList.remove('pending');
       $('dropZone').classList.add('loaded');
@@ -2395,6 +2426,7 @@ self.onmessage = async event => {
       'IFCFACEBASEDSURFACEMODEL', 'IFCSHELLBASEDSURFACEMODEL', 'IFCCONNECTEDFACESET', 'IFCOPENSHELL', 'IFCCLOSEDSHELL']);
     const CONVERTIBLE = /^(FACETEDBREP|FACETEDBREPWITHVOIDS|FACEBASEDSURFACEMODEL|SHELLBASEDSURFACEMODEL|CONNECTEDFACESET|OPENSHELL|CLOSEDSHELL|Brep|SurfaceModel)$/i;
     const isConvertible = el => CONVERTIBLE.test(el.geoKind);
+    const canDetectBrepPrimitive = el => isConvertible(el) && el.subMeshes.some(sm => !sm.solid);
     const PRIM_LABEL = { merge: 'Zusammenschweissen', box: 'Box', hbox: 'Hohlbox', cylinder: 'Zylinder', hollow: 'Hohlzyl.', prism: 'Extrusion', bend: 'Rohrbogen', cone: 'Kegel', revolve: 'Rotationskörper' };
 
     function vNorm(a) {
@@ -4268,7 +4300,7 @@ self.onmessage = async event => {
       if (doRound) { if (mode === 'next') roundMult *= roundFactorVal(); if (!onlyStage || !roundNo) roundNo++; }
       const units = [], elUnits = [], giUnits = [];
       for (const el of elements) {
-        if (el.isParametric || viaGi(el) || SKIP_TYPES.has(el.ifcType) || el.subMeshes.some(s => s.solid)) continue;
+        if ((el.isParametric && !canDetectBrepPrimitive(el)) || viaGi(el) || SKIP_TYPES.has(el.ifcType) || el.subMeshes.some(s => s.solid)) continue;
         const us = el.subMeshes.map(sm => {
           sm.pc = sm.pc || {};
           return { cache: sm.pc, getW: () => weldAndTransformSubMesh(sm), ctr: null, color: sm.color, prim: null, brep: isBrepItem(sm) };
@@ -4625,7 +4657,7 @@ self.onmessage = async event => {
         for (let i = 0; i < el.subMeshes.length; i++) {
           const sm = el.subMeshes[i];
           geoTot++;
-          if (sm.solid || el.isParametric) { geoPar0++; geoPar++; continue; }
+          if (sm.solid || (el.isParametric && !canDetectBrepPrimitive(el))) { geoPar0++; geoPar++; continue; }
           if (!primOn) continue;
           if (viaGi(el)) {
             const gi = instGids.get(sm.gid);
@@ -4955,6 +4987,7 @@ self.onmessage = async event => {
           const raw = String(value ?? '').toLocaleLowerCase('de-CH');
           if (key === 'geo') return values.geoTags.some(tag => tag.toLocaleLowerCase('de-CH') === query);
           if (key === 'ifcType' || key === 'replacement') return raw === query;
+          if (key === 'expressID' && idExact !== null && query === String(idExact)) return raw === query;
           const localized = typeof value === 'number' ? value.toLocaleString('de-CH').toLocaleLowerCase('de-CH') : raw;
           return raw.includes(query) || localized.includes(query);
         });
@@ -4996,9 +5029,9 @@ self.onmessage = async event => {
         tr.onclick = e => {
           if (e.target.tagName === 'INPUT') return;
           focusedElementId = el.expressID;
-          hl = null;
+          viewItem = null;
           for (const r of tbody.children) r.classList.toggle('active', r === tr);
-          update3DPreview(true);
+          update3DPreview(false);
         };
         const chk = document.createElement('input');
         chk.type = 'checkbox';
@@ -5096,6 +5129,7 @@ self.onmessage = async event => {
           detailTable.appendChild(detailHead);
           const detailBody = document.createElement('tbody');
           repItems.forEach((item, i) => {
+            if (viewItem && viewItem.id === el.expressID && !(viewItem.set.size === item.subMeshIndices.length && item.subMeshIndices.every(x => viewItem.set.has(x)))) return;
             const summary = representationItemSummary(el, item, primOn, autoMapElementIds);
             const itemRow = document.createElement('tr');
             const itemCell = document.createElement('td');
@@ -5151,13 +5185,13 @@ self.onmessage = async event => {
             afterCell.textContent = Math.floor(summary.after).toLocaleString('de-CH');
             if (summary.after < summary.before) afterCell.classList.add('ok');
             itemRow.append(itemCell, geoCell, paramCellI, replacementCell, roundCell, beforeCell, afterCell);
-            if (pickedItem && pickedItem.id === el.expressID && pickedItem.si != null && item.subMeshIndices.includes(pickedItem.si)) itemRow.classList.add('item-active');
+            if (viewItem && viewItem.id === el.expressID && viewItem.set.size === item.subMeshIndices.length && item.subMeshIndices.every(x => viewItem.set.has(x))) itemRow.classList.add('item-active');
             itemRow.onmouseenter = () => setHover(el.expressID, new Set(item.subMeshIndices));
             itemRow.onmouseleave = clearHover;
             itemRow.onclick = () => {
               for (const r of tbody.children) r.classList.toggle('active', r === tr);
               for (const r of detailBody.children) r.classList.toggle('item-active', r === itemRow);
-              zoomToItem(el, item);
+              showItem(el, item);
             };
             detailBody.appendChild(itemRow);
           });
@@ -5235,9 +5269,10 @@ self.onmessage = async event => {
     document.querySelectorAll('[data-table-filter]').forEach(input => {
       const sel = input.tagName === 'SELECT';
       input.addEventListener(sel ? 'change' : 'input', () => {
+        if (input.dataset.tableFilter === 'expressID') idExact = null;
         renderTable();
         clearTimeout(filterTimer);
-        filterTimer = setTimeout(() => update3DPreview(true), sel ? 0 : 350);
+        filterTimer = setTimeout(() => update3DPreview(false), sel ? 0 : 350);
       });
     });
     document.querySelectorAll('[data-sort-column]').forEach(th => {
@@ -5882,10 +5917,13 @@ self.onmessage = async event => {
       for (const el of elements) el.inplaceCand = false;
       instGids = new Map();
       instG = null;
-      const owner = new Map(), mapRepIds = new Set();
+      const owners = new Map(), mapRepIds = new Set();
       for (const [id, e] of entities) {
         if (e.type === 'IFCSHAPEREPRESENTATION') {
-          for (const r of extractRefs(splitStepArgs(e.argsStr)[3] || '')) owner.set(r, id);
+          for (const r of extractRefs(splitStepArgs(e.argsStr)[3] || '')) {
+            if (!owners.has(r)) owners.set(r, new Set());
+            owners.get(r).add(id);
+          }
         } else if (e.type === 'IFCREPRESENTATIONMAP') {
           const m = /#(\d+)/.exec(splitStepArgs(e.argsStr)[1] || '');
           if (m) mapRepIds.add(Number(m[1]));
@@ -5895,7 +5933,12 @@ self.onmessage = async event => {
       for (const [id, e] of entities) if (e.type === 'IFCFACEBASEDSURFACEMODEL' || e.type === 'IFCSHELLBASEDSURFACEMODEL') {
         for (const c of extractRefs(e.argsStr)) fbsmOf.set(c, id);
       }
-      for (const [c, f] of fbsmOf) if (owner.has(f)) owner.set(c, owner.get(f));
+      for (const [c, f] of fbsmOf) {
+        const parentOwners = owners.get(f);
+        if (!parentOwners) continue;
+        if (!owners.has(c)) owners.set(c, new Set());
+        for (const id of parentOwners) owners.get(c).add(id);
+      }
       const mapUse = new Map(), mapRepOf = new Map();
       let nMappedItems = 0;
       for (const [id, e] of entities) {
@@ -5940,15 +5983,19 @@ self.onmessage = async event => {
           if (sm.solid) continue;
           if (!sm.gid || bad.has(sm.gid)) { if (!el.isMapped) el.inplaceCand = false; continue; }
           let gi = instGids.get(sm.gid);
+          const ownerRep = [...(owners.get(sm.gid) || [])]
+            .find(id => mapRepIds.has(id) === Boolean(el.isMapped));
           if (!gi) {
             const ge = entities.get(sm.gid);
-            const why = !ge ? '(ID nicht in Datei)' : !MESH_ITEM.has((ge.type || '').toUpperCase()) ? ge.type : mapRepIds.has(owner.get(sm.gid)) !== Boolean(el.isMapped) ? '(Item nicht passend)' : '';
+            const why = !ge ? '(ID nicht in Datei)' : !MESH_ITEM.has((ge.type || '').toUpperCase()) ? ge.type : ownerRep === undefined ? '(Item nicht passend)' : '';
             if (why) { bad.add(sm.gid); rej.set(why, (rej.get(why) || 0) + 1); if (!el.isMapped) el.inplaceCand = false; continue; }
             gi = {
-              gid: sm.gid, sm0: sm, els: new Set(), tris: sm.indices.length / 3, ownerRep: owner.get(sm.gid), fbsm: fbsmOf.get(sm.gid),
+              gid: sm.gid, sm0: sm, els: new Set(), tris: sm.indices.length / 3, ownerRep, fbsm: fbsmOf.get(sm.gid),
               origBytes: freedBytes(entities, idx, 0, 0, sm.gid), key: null, dec: null, estNew: null
             };
             instGids.set(sm.gid, gi);
+          } else if (el.isMapped && ownerRep !== undefined) {
+            gi.ownerRep = ownerRep;
           }
           gi.els.add(el);
         }
@@ -6738,37 +6785,61 @@ self.onmessage = async event => {
         }
       }
 
-      setStatus('Räume alte Geometrie auf...');
+      setStatus('Bereinige alte Geometrie, Repräsentationen und Typen...');
       await tick();
 
       const { styledByGeom, refCounts, layers } = buildRefIndex(entities);
 
-      const queue = [...oldRoots];
       let removedCount = 0, removedBytes = 0, addedBytes = 0;
-      while (queue.length) {
-        const id = queue.pop();
-        if ((refCounts.get(id) || 0) > 0) continue;
-        const ent = entities.get(id);
-        if (!ent || PROTECT.test(ent.type)) continue;
-        entities.delete(id);
-        removedCount++;
-        removedBytes += entSize(ent);
-        const children = extractRefs(entBody(ent));
-        for (const sid of (styledByGeom.get(id) || [])) {
-          const se = entities.get(sid);
-          if (!se) continue;
-          entities.delete(sid);
+      const removeUnreferenced = queue => {
+        while (queue.length) {
+          const id = queue.pop();
+          if ((refCounts.get(id) || 0) > 0) continue;
+          const ent = entities.get(id);
+          if (!ent || PROTECT.test(ent.type)) continue;
+          entities.delete(id);
           removedCount++;
-          removedBytes += entSize(se);
-          const a = splitStepArgs(se.argsStr);
-          for (let i = 1; i < a.length; i++) children.push(...extractRefs(a[i]));
+          removedBytes += entSize(ent);
+          const children = extractRefs(entBody(ent));
+          for (const sid of (styledByGeom.get(id) || [])) {
+            const se = entities.get(sid);
+            if (!se) continue;
+            entities.delete(sid);
+            removedCount++;
+            removedBytes += entSize(se);
+            const a = splitStepArgs(se.argsStr);
+            for (let i = 1; i < a.length; i++) children.push(...extractRefs(a[i]));
+          }
+          for (const c of children) {
+            const cnt = (refCounts.get(c) || 0) - 1;
+            refCounts.set(c, cnt);
+            if (cnt <= 0) queue.push(c);
+          }
         }
-        for (const c of children) {
-          const cnt = (refCounts.get(c) || 0) - 1;
-          refCounts.set(c, cnt);
-          if (cnt <= 0) queue.push(c);
+      };
+      removeUnreferenced([...oldRoots]);
+
+      const typeUsage = new Map(), unusedRelIds = [], orphanIds = [];
+      const typeObjectTypes = type => !type.startsWith('IFCREL') && (type.endsWith('TYPE') ||
+        type === 'IFCTYPEOBJECT' || type === 'IFCTYPEPRODUCT' ||
+        type === 'IFCDOORSTYLE' || type === 'IFCWINDOWSTYLE');
+      for (const [id, ent] of entities) {
+        if (ent.type === 'IFCRELDEFINESBYTYPE') {
+          const args = splitStepArgs(ent.argsStr);
+          const related = extractRefs(args[4] || '').filter(ref => entities.has(ref));
+          const relatingType = extractRefs(args[5] || '')[0];
+          if (!related.length) unusedRelIds.push(id);
+          if (relatingType !== undefined && related.length) {
+            typeUsage.set(relatingType, (typeUsage.get(relatingType) || 0) + related.length);
+          }
+        } else if (ent.type === 'IFCSHAPEREPRESENTATION' || ent.type === 'IFCREPRESENTATIONMAP') {
+          if ((refCounts.get(id) || 0) <= 0) orphanIds.push(id);
         }
       }
+      for (const [id, ent] of entities) {
+        if (typeObjectTypes(ent.type) && !(typeUsage.get(id) || 0)) orphanIds.push(id);
+      }
+      removeUnreferenced([...unusedRelIds, ...orphanIds]);
 
       for (const id of layers) {
         const ent = entities.get(id);
@@ -6943,7 +7014,7 @@ self.onmessage = async event => {
       'Ergebnis & Export':'Result & export','Export-Schema':'Export schema','IFC exportieren':'Export IFC',
       'Dreiecke':'Triangles','Dateigröße (Schätzung)':'File size (estimate)','Parametrische Geometrien':'Parametric geometries',
       'Schema / Einheit':'Schema / unit','3D-Vorschau: Vorher / Nachher':'3D preview: before / after',
-      'Vorschau einklappen':'Collapse preview','Wireframe':'Wireframe','Gesamtmodell zeigen':'Show entire model',
+      'Vorschau einklappen':'Collapse preview','Wireframe':'Wireframe','Gesamtmodell zeigen':'Show entire model','Auf Sichtbare zoomen':'Zoom to visible',
       'Vorher:':'Before:','Nachher:':'After:','Elemente (Klick auf Zeile = 3D-Fokus)':'Elements (click row = 3D focus)',
       'Vorgeschlagene wählen':'Select suggested','Keine wählen':'Select none','Alle Elemente auswählen':'Select all elements',
       'Auswahl filtern':'Filter selection','Gewählt':'Selected','Nicht gewählt':'Not selected','Alle':'All','Filtern':'Filter',
