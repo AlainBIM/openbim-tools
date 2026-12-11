@@ -286,7 +286,11 @@ function readSpatial(ifc, W, m) {
   HANDLE = W.Handle;
   const ctx = { nodes: new Map(), roots: [], orphans: [], containRel: new Map(), targetRel: new Map(),
     aggRel: new Map(), aggByRelating: new Map(), voids: new Map(), fills: new Map(), anyRel: null };
-  const spatial = new Set(idsOf(ifc, m, W.IFCSPATIALELEMENT, true));
+  const spatialTypes = [
+    W.IFCSPATIALELEMENT, W.IFCSPATIALSTRUCTUREELEMENT,
+    W.IFCSITE, W.IFCBUILDING, W.IFCBUILDINGSTOREY, W.IFCSPACE
+  ].filter(t => t != null);
+  const spatial = new Set(spatialTypes.flatMap(t => idsOf(ifc, m, t, true)));
   const agg = new Map(), contain = new Map(), aggregated = new Set();
   for (const rid of idsOf(ifc, m, W.IFCRELAGGREGATES, false)) {
     const r = ifc.GetLine(m, rid, false), p = r.RelatingObject.value;
