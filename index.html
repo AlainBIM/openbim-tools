@@ -207,12 +207,12 @@
 
 <div class="container">
   <header>
-    <h1>OpenBIM &amp; Tiefbau Web-Tools</h1>
-    <p class="subtitle">Browserbasierte HTML-Werkzeuge für IFC-Bearbeitung, Normbauteile und Geodaten – ohne Installation direkt im Browser nutzbar.</p>
+    <h1>OpenBIM &amp; Web-Tools</h1>
+    <p class="subtitle">Browserbasierte HTML-Werkzeuge für IFC-Bearbeitung, Analyse und Geodaten – ohne Installation direkt im Browser nutzbar.</p>
   </header>
 
   <div class="controls">
-    <input type="text" id="searchInput" placeholder="Tool suchen (z. B. Schacht, IFC, Mesh, Raum, Geodaten)..." />
+    <input type="text" id="searchInput" placeholder="Tool suchen (z. B. Editor, IFC, Mesh, Raum, Geodaten)..." />
     <div class="filters" id="filterButtons"></div>
   </div>
 
@@ -234,7 +234,7 @@
   const TOOLS = [
     {
       title: "IFC Optimizer",
-      category: "IFC Optimizer",
+      category: "editor",
       version: "v1.60",
       description: "Reduziert die Dreiecksanzahl (Tessellation) komplexer IFC-Geometrien für flüssigere Modelle.",
       path: "optimizer/optimizer.html"
