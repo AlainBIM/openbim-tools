@@ -1,0 +1,2230 @@
+<!DOCTYPE html>
+<html lang="de" xmlns:mso="urn:schemas-microsoft-com:office:office" xmlns:msdt="uuid:C2F41010-65B3-11d1-A29F-00AA00C14882">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IFC Property Editor</title>
+<style>
+:root{--bg:#f3f5f6;--surface:#fff;--ink:#1b2428;--muted:#667781;--line:#d8dfe3;--accent:#0f6e6e;--accent-ink:#fff;--changed:#fff1c7;--bad:#b3261e;--geo:#e3edfa;color-scheme:light}
+@media (prefers-color-scheme:dark){:root{--bg:#141a1d;--surface:#1c2428;--ink:#e6ecef;--muted:#8a9aa3;--line:#2f3b41;--accent:#4fb3b3;--accent-ink:#06191a;--changed:#4a3d10;--bad:#f2877f;--geo:#1d2b3d;color-scheme:dark}}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0}
+body{display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:14px/1.4 "Segoe UI",system-ui,-apple-system,sans-serif}
+header{display:flex;align-items:center;gap:12px;padding:10px 16px;background:var(--surface);border-bottom:1px solid var(--line);flex-wrap:wrap}
+h1{font-size:16px;margin:0 8px 0 0;font-weight:650}
+button,select,input[type=search]{font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:6px 10px}
+button{cursor:pointer}
+button.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink);font-weight:600}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+#info{color:var(--muted);margin-left:auto}
+.toolbar{display:flex;gap:10px;padding:10px 16px;flex-wrap:wrap;align-items:center}#tools{padding:4px 0}#tools [hidden]{display:none!important}.pnl{margin:6px 16px;border:1px solid var(--line);border-radius:8px}.pnl .toolbar{padding:6px 12px}.pnl.ed{background:color-mix(in srgb,var(--accent) 8%,var(--surface))}.pnl h3{display:flex;align-items:center;gap:10px;margin:0;padding:6px 12px 0;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}.pnl h3 button{margin-left:auto;font-size:11px;padding:1px 8px;text-transform:none;letter-spacing:0}#edscope{text-transform:none;letter-spacing:0;font-size:12px}#edscope.w{color:#b26a00;font-weight:600}#edpnl button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}#edgo.danger{background:#c0392b;border-color:#c0392b;color:#fff}
+.toolbar input[type=search]{min-width:130px;flex:1;max-width:260px}
+.toolbar select{max-width:220px}
+.toolbar label{display:flex;gap:6px;align-items:center;color:var(--muted)}
+main{flex:1;min-height:0;display:flex;flex-direction:column;position:relative}
+.wrap{flex:1;overflow:auto;margin:0 16px;border:1px solid var(--line);border-radius:8px;background:var(--surface)}
+table{border-collapse:collapse;width:100%;min-width:860px}
+th{position:sticky;top:0;background:var(--surface);text-align:left;font-weight:600;padding:8px 10px;border-bottom:2px solid var(--line);white-space:nowrap}
+td{padding:3px 10px;border-bottom:1px solid var(--line);vertical-align:middle;max-width:340px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+td.num{color:var(--muted);font-variant-numeric:tabular-nums}
+td.gid{color:var(--muted);font-size:12px}
+tr.g1 td{background:color-mix(in srgb,var(--ink) 4%,var(--surface))}
+tr.gfirst td{border-top:2px solid var(--line)}
+td.gcell{vertical-align:top;font-weight:600}
+tr.changed td:not(.gcell){background:var(--changed)}
+tbody tr:hover td:not(.gcell){background:color-mix(in srgb,var(--accent) 8%,var(--surface))}
+tr.changed:hover td:not(.gcell){background:var(--changed)}
+td input{width:100%;min-width:140px;font:inherit;color:inherit;background:transparent;border:1px solid transparent;border-radius:4px;padding:3px 6px}
+td input:hover{border-color:var(--line)}
+td input:focus{border-color:var(--accent);background:var(--surface)}
+td input.bad{border-color:var(--bad)}
+td .ro{padding:3px 6px;color:var(--muted)}
+.pager{display:flex;gap:10px;align-items:center;padding:10px 16px;color:var(--muted)}
+#drop{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;color:var(--muted);margin:16px;border:2px dashed var(--line);border-radius:12px;background:var(--bg)}
+#drop.over{border-color:var(--accent);color:var(--ink)}
+#drop strong{font-size:18px;color:var(--ink)}
+#status{padding:0 16px 6px;color:var(--muted);min-height:20px}
+#status.err{color:var(--bad)}
+nav{display:flex;gap:4px;padding:8px 16px 0}
+nav button{border-radius:6px 6px 0 0;border-bottom-color:transparent;background:transparent;color:var(--muted)}
+nav button[aria-selected=true]{background:var(--surface);color:var(--ink);font-weight:600;border-bottom-color:var(--surface)}
+#spatial{flex:1;min-height:0;display:grid;grid-template-columns:minmax(240px,340px) 1fr;gap:16px;margin:0 16px 16px}
+.panel{overflow:auto;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:6px}
+.node{display:flex;flex-direction:column;align-items:flex-start;width:100%;border:0;background:transparent;text-align:left;padding:5px 8px;border-radius:6px}
+.node small{color:var(--muted)}
+.nrow{display:flex;align-items:center;gap:2px}
+.nrow .node{flex:1;min-width:0}
+.tg{flex:none;width:22px;padding:0;border:0;background:transparent;color:var(--muted);text-align:center}
+#geosec{flex:1;min-height:0;display:flex;flex-direction:column;gap:10px;margin:0 16px 16px}#gtop{margin-left:0}#gmain{flex:1;min-height:0;display:grid;grid-template-columns:1fr minmax(200px,300px);gap:16px}
+#gcv{width:100%;height:100%;min-height:300px;background:var(--surface);border:1px solid var(--line);border-radius:8px;cursor:grab;display:block}
+#gside{display:flex;flex-direction:column;gap:8px;min-height:0}#glg{overflow:auto;font-size:12px;flex:1}
+#glg div{display:flex;gap:6px;align-items:center;padding:2px 0}#glg i{flex:none;width:12px;height:12px;border-radius:50%}
+#gbtns{display:flex;flex-wrap:wrap;gap:6px}#gbtns button.on{background:var(--accent);color:var(--accent-ink)}
+#glg button{margin-left:auto;border:0;background:transparent;padding:0 4px}#glg div.gon{background:color-mix(in srgb,var(--accent) 18%,var(--surface));border-radius:6px;font-weight:600}
+#gside input[type=number]{width:72px;font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:5px 8px}#gside label{display:flex;gap:6px;align-items:center}
+#goff{display:grid;grid-template-columns:1fr 1fr;gap:6px;align-items:center}#goff input{width:100%!important;min-width:0}
+.geobar{margin-left:auto;display:flex;gap:10px;align-items:center;background:var(--geo);padding:6px 10px;border-radius:8px}
+.geobar label{display:flex;gap:6px;align-items:center}
+.add{flex:none;border:0;background:transparent;padding:3px 6px;border-radius:6px;font-weight:700}
+.del{flex:none;border:0;background:transparent;padding:3px 6px;border-radius:6px}
+.del:hover{background:color-mix(in srgb,var(--bad) 20%,var(--surface))}
+.treebar{display:flex;gap:6px;padding:2px 4px 8px;flex-wrap:wrap}
+.treebar button{padding:3px 8px;font-size:12px}
+th:has(#selhdr){text-align:center;width:2.2em}
+#selhdr{display:block;margin:0 auto}
+.node:hover{background:color-mix(in srgb,var(--accent) 8%,var(--surface))}
+.node.on{background:color-mix(in srgb,var(--accent) 18%,var(--surface));font-weight:600}
+.detail{display:flex;flex-direction:column;gap:10px;min-height:0;min-width:0}
+.detail .wrap{margin:0}
+#ntop{display:flex;gap:16px;align-items:stretch;flex:1 1 auto;min-height:180px}.detail .wrap{max-height:87%}#sgw{position:relative;min-height:200px}#sg,#sgtb button{user-select:none;-webkit-user-select:none;touch-action:none}#ntop>*{flex:1 1 50%;min-width:0}#nodeinfo{flex:1 1 45%}#sgw{flex:1 1 55%}#sgtb{position:absolute;top:4px;right:4px;z-index:1;display:flex;gap:4px}#sgtb button{width:26px;height:26px;padding:0;display:grid;place-items:center}#sgtip{position:absolute;z-index:2;pointer-events:none;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:3px 7px;font-size:11px;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,.2)}#sg{position:absolute;inset:0;width:100%;height:100%;display:block;background:var(--surface);border:1px solid var(--line);border-radius:8px}#sg text{fill:var(--muted);font-size:9px}#sg .b{fill:var(--accent);fill-opacity:.12;stroke:var(--accent);cursor:pointer}#sg .e{stroke-dasharray:3 2;fill-opacity:.18}#sg .m{fill:var(--changed);fill-opacity:1;stroke:var(--bad)}#sgtb button[aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}#sg.pick{cursor:crosshair}#sg .r{fill:var(--accent);fill-opacity:.15;stroke:var(--accent);stroke-dasharray:3 2;pointer-events:none}#sg .u{fill:var(--muted);fill-opacity:.55}#sg .l{fill:#e08a00;stroke:var(--ink);stroke-width:.6}#sg .s{stroke-width:2.5}@media (max-width:800px){#ntop{flex-direction:column}#ntop>*{flex:none;width:100%}#sgw{height:200px}}#nodeinfo{color:var(--muted)}#nodeinfo b{color:var(--ink)}
+.bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.movebar{padding:10px;background:var(--surface);border:1px solid var(--line);border-radius:8px}
+.movebar label{display:flex;gap:6px;align-items:center}
+.movebar select{max-width:300px}
+.modes{display:flex;gap:14px;flex-wrap:wrap}
+tr.st-bad td{background:color-mix(in srgb,var(--bad) 14%,var(--surface))}
+tr.st-warn td{background:var(--changed)}
+td.st{color:var(--ink)}
+.bar input[type=number],#nodeinfo input[type=number]{width:84px;font:inherit;color:var(--ink);background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:5px 8px}
+@media (max-width:800px){#spatial{grid-template-columns:1fr;grid-auto-rows:minmax(200px,auto);overflow:auto}}
+[hidden]{display:none!important}
+</style>
+
+<!--[if gte mso 9]><xml>
+<mso:CustomDocumentProperties>
+<mso:MediaServiceImageTags msdt:dt="string"></mso:MediaServiceImageTags>
+<mso:lcf76f155ced4ddcb4097134ff3c332f msdt:dt="string"></mso:lcf76f155ced4ddcb4097134ff3c332f>
+<mso:TaxCatchAll msdt:dt="string"></mso:TaxCatchAll>
+</mso:CustomDocumentProperties>
+</xml><![endif]-->
+</head>
+<body>
+<header>
+  <h1>IFC Property Editor</h1>
+  <button id="open" class="primary">IFC öffnen</button>
+  <button id="save" disabled>Als IFC speichern</button>
+  <button id="saveb" disabled title="Je Gebäude (Site «Kürzel : Quartier», Building «Nr : Strasse») eine IFC: KürzelNr_KAN-ENT_ERZ.ifc">IFC je Gebäude</button>
+  <button id="saves" disabled title="Je Site «Kürzel : Quartier» eine IFC (mit allen Buildings): Kürzel_KAN-ENT_ERZ.ifc">IFC je Site</button>
+  <span id="info"></span>
+  <input id="file" type="file" accept=".ifc" multiple hidden>
+</header>
+<div id="status">Lade web-ifc …</div>
+<nav id="tabs" role="tablist" hidden>
+  <button role="tab" data-tab="props" aria-selected="true">Eigenschaften</button>
+  <button role="tab" data-tab="spatial" aria-selected="false">Räumliche Struktur</button>
+  <button role="tab" data-tab="geo" aria-selected="false">GIS Struktur</button>
+</nav>
+<div id="tools" hidden>
+  <section class="pnl ed" id="edpnl"><h3>Editor <span id="edscope"></span></h3>
+    <div class="toolbar"><label title="Eine Änderung gilt für alle gefilterten Zeilen mit gleichem Pset und gleichem Eigenschaftsnamen"><input id="fall" type="checkbox"> alle Eigenschaften überschreiben</label><button id="bnew" aria-pressed="false">Neue Eigenschaft</button><button id="bdel" aria-pressed="false">Eigenschaft löschen</button><button id="bundo" disabled>↶ Rückgängig</button></div>
+    <div class="toolbar" id="edform" hidden>
+      <input id="edset" list="dlset" placeholder="Pset"><datalist id="dlset"></datalist>
+      <input id="edprop" placeholder="Eigenschaft">
+      <select id="edtype"><option value="IFCLABEL">Text</option><option value="IFCREAL">Zahl</option><option value="IFCINTEGER">Ganzzahl</option></select>
+      <input id="edval" placeholder="Wert">
+      <select id="edmode"><option value="skip">vorhandene überspringen</option><option value="over">vorhandene überschreiben</option></select>
+      <select id="eddelset" title="Pset / Attribute / …"></select><select id="eddelsel" title="Eigenschaft"></select>
+      <button id="edgo" class="primary">Anwenden</button><button id="edcancel" aria-label="Schliessen">×</button>
+      <span id="edprev" style="color:var(--muted);font-size:12px"></span>
+    </div>
+  </section>
+  <section class="pnl"><h3>Filter <button id="freset">Zurücksetzen</button></h3>
+    <div class="toolbar">
+  <input id="q" type="search" placeholder="Suchen in allen Spalten">
+  <select id="fcls"><option value="">Alle Klassen</option></select>
+  <input id="fname" type="search" placeholder="Name">
+  <select id="fset"><option value="">Alle Psets</option></select>
+  <input id="fprop" type="search" placeholder="Eigenschaft">
+  <input id="fval" type="search" placeholder="Wert">
+  <label><input id="fchg" type="checkbox"> nur geänderte</label>
+    </div>
+  </section>
+</div>
+<main>
+  <div id="drop"><strong>IFC-Dateien hierher ziehen</strong><span>Mehrere möglich: die erste gibt das IfcProject vor, weitere werden zusammengeführt. Oder oben „IFC öffnen“ wählen. Die Datei bleibt im Browser.</span></div>
+  <div class="wrap" id="wrap" hidden>
+    <table>
+      <thead><tr><th>ID</th><th>Klasse</th><th>Name</th><th>GlobalId</th><th>Pset</th><th>Eigenschaft</th><th>Wert</th></tr></thead>
+      <tbody id="tb"></tbody>
+    </table>
+  </div>
+  <div class="pager" id="pager" hidden>
+    <button id="prev">Zurück</button><span id="pg"></span><button id="next">Weiter</button>
+  </div>
+  <dialog id="dlg">
+    <p id="dlgt"></p>
+    <input id="dlgn" type="text" style="width:100%">
+    <label id="dlgl" style="display:flex;gap:6px;align-items:center;margin-top:10px"><input id="dlgc" type="checkbox"><span></span></label>
+    <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:14px"><button id="dlgx">Abbrechen</button><button id="dlgo" class="primary">OK</button></div>
+  </dialog>
+  <section id="spatial" hidden>
+    <aside class="panel" id="tree" aria-label="Räumliche Struktur"></aside>
+    <div class="detail">
+      <div id="ntop"><div id="nodeinfo"></div><div id="sgw"><div id="sgtb"><button id="sgsel" aria-pressed="false" aria-label="Rechteck-Auswahl" title="Rechteck-Auswahl: Elemente im Bereich wählen (Shift = hinzufügen)"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="9" height="9" stroke-dasharray="2 1.5"/><path d="M9 9l5 2-2 1 2 2-1 1-2-2-1 2z" fill="currentColor" stroke="none"/></svg></button><button id="sgzoom" aria-pressed="false" aria-label="Rechteck-Zoom" title="Rechteck-Zoom"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="6.5" cy="6.5" r="4.5"/><path d="M10 10l4 4M6.5 4.5v4M4.5 6.5h4"/></svg></button><button id="sgreset" aria-label="Zoom zurücksetzen" title="Zoom zurücksetzen"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6V2h4M10 2h4v4M14 10v4h-4M6 14H2v-4"/></svg></button></div><div id="sgtip" hidden></div><svg id="sg" role="img" aria-label="Geschosse nebeneinander"></svg></div></div>
+      <div class="bar">
+        <input id="eq" type="search" placeholder="Elemente filtern">
+        <span id="pfilt" hidden style="color:var(--muted);font-size:12px">filter aus Eigenschaften aktiv</span>
+        <span id="selcount" style="color:var(--muted)"></span>
+      </div>
+      <div class="bar">
+        <button id="ana" class="primary">Höhen analysieren</button>
+        <label>Toleranz <input id="tol" type="number" value="0.3" min="0" step="0.05"> m</label>
+        <label>Geschosshöhe aus <select id="bsrc"><option value="auto">Automatisch</option><option value="P">Platzierung</option><option value="E">Elevation-Attribut</option><option value="EB">Elevation + Gebäude</option></select></label>
+        <label><input id="slab" type="checkbox" checked> Geschoss ab Unterkante Bodenplatte</label>
+        <label><input id="only" type="checkbox"> nur Auffällige</label>
+        <button id="selbad">Abweichler wählen</button>
+      </div>
+      <div class="bar movebar">
+        <label>Ziel <select id="target"></select></label>
+        <button id="mvel" class="primary">Gewählte Elemente verschieben</button>
+        <button id="mvreco">Auswahl → Empfehlung</button>
+        <button id="mvnode" title="Hängt den links im Baum gewählten Knoten samt Unterknoten und Elementen unter das Ziel">Knoten unter Ziel hängen</button>
+      </div>
+      <div class="wrap">
+        <table style="min-width:900px"><thead><tr><th><input type="checkbox" id="selhdr" title="1. Klick: alle sichtbaren wählen · 2. Klick: Auswahl leeren" aria-label="Auswahl umschalten"></th><th>ID</th><th>Klasse</th><th>Name</th><th>GlobalId</th><th>z min [m]</th><th>z max [m]</th><th>Höhe passt?</th><th>Empfehlung</th></tr></thead><tbody id="eb"></tbody></table>
+      </div>
+    </div>
+  </section>
+  <section id="geosec" hidden>
+    <div id="gtop" class="bar geobar">
+      <button id="gxy" title="Holt XY (Platzierung, bei aktiver Checkbox auch BBox-Mitte) für ALLE Elemente, ohne Geo-Dienste">XY der Elemente</button>
+      <button id="geo" title="Lädt bzw. aktualisiert Strassen- und Quartiergeometrien vom GIS/WFS und analysiert die gewählten Punkte, sonst alle nicht grauen Punkte">Geo analysieren</button>
+      <label><input id="usebb" type="checkbox"> Geo mit BBox-Mitte</label>
+      <button id="gref" title="Berechnet die Strassenzuweisung mit den bereits geladenen GIS-Geometrien neu; ohne GIS/WFS-Aufruf">Aktualisieren</button>
+      <button id="sreset" title="Alle Elemente direkt unter IfcProject hängen (Containment entfernen / ans Projekt)" style="background:color-mix(in srgb,var(--bad) 22%,var(--surface));border-color:var(--bad);color:var(--bad)">Struktur Reset</button>
+    </div>
+    <div id="gmain">
+    <canvas id="gcv"></canvas>
+    <div id="gside">
+      <div id="goff" title="Offset = Verschoben − Ursprung (in Metern). Beispiel: Ursprung 0/0/0, Verschoben 500/0/0 → Punkt 0/0/0 wird 500/0/0">
+        <b>Ursprung</b><b>Verschoben</b>
+        <label>X0 <input id="gx0" type="number" step="any" value="0"></label><label>X1 <input id="gx1" type="number" step="any" value="0"></label>
+        <label>Y0 <input id="gy0" type="number" step="any" value="0"></label><label>Y1 <input id="gy1" type="number" step="any" value="0"></label>
+        <label>Z0 <input id="gz0" type="number" step="any" value="0"></label><label>Z1 <input id="gz1" type="number" step="any" value="0"></label>
+        <button id="gshift" style="grid-column:1/3">Modell schieben</button>
+      </div>
+      <label>Färbung <select id="gmode"><option value="site">Site</option><option value="building">Building</option><option value="storey">Storey</option></select></label>
+      <label title="Strassen innerhalb dieses Abstands sind Kandidaten für einen Punkt">Kandidaten-Radius <input id="gr" type="number" value="40" min="5" step="5"> m</label>
+      <label title="Strassen mit weniger Punkten (in % aller Punkte) werden nur gewählt, wenn keine grössere Strasse in Reichweite ist">Mindestanteil Strasse <input id="gm" type="number" value="2" min="0" step="0.5"> %</label>
+      <div id="gbtns">
+        <button id="gfit">Ansicht zurücksetzen</button>
+        <button id="gpoly" title="Klicks setzen Eckpunkte, Doppelklick schliesst das Polygon (Esc bricht ab)">Polygon wählen</button>
+        <button id="gclr">Auswahl leeren</button>
+        <button id="gass" class="primary" title="Gewählte Punkte in die Ziel-Struktur verschieben (bei gleichen Namen: Struktur im eigenen Umfeld des Elements)">Zum Ziel zuweisen</button>
+      </div>
+      <span id="gtgt" style="color:var(--muted)">Ziel: – (🎯 in der Legende wählen)</span>
+      <span id="gcnt" style="color:var(--muted)"></span>
+      <div id="glg"></div>
+    </div>
+    </div>
+  </section>
+</main>
+
+<script type="module">
+import * as WebIFC from "https://cdn.jsdelivr.net/npm/web-ifc@0.0.79/web-ifc-api.js";
+
+const $ = id => document.getElementById(id);
+const PAGE = 200;
+const ATTRS = ["Name", "LongName", "Description", "ObjectType", "Tag"];
+const QF = ["LengthValue", "AreaValue", "VolumeValue", "CountValue", "WeightValue", "TimeValue"];
+const EXTRA = ["EnumerationValues", "ListValues", "LowerBoundValue", "UpperBoundValue", "SetPointValue", "DefiningValues", "DefinedValues"];
+
+const ifc = new WebIFC.IfcAPI();
+ifc.SetWasmPath("https://cdn.jsdelivr.net/npm/web-ifc@0.0.79/", true);
+const ready = ifc.Init().then(() => setStatus("Bereit.")).catch(e => setStatus("web-ifc konnte nicht geladen werden: " + e.message, true));
+
+let model = null, fileName = "model.ifc";
+let rows = [];            // Cache: eine Zeile je Element/Attribut/Eigenschaft
+let byKey = new Map();    // Ziel-Entität+Feld -> Zeilen (für geteilte Psets)
+const GEO_LOG = false, glog = (...a) => { if (GEO_LOG) console.log(...a); };   // true = [Geo]-Ausgaben in der Console
+let view = [], page = 0, spRows = [];
+let ctx = null, curId = null, moves = 0, tab = "props";
+const sel = new Set(), infoCache = new Map();
+
+const val = x => x == null ? "" : Array.isArray(x) ? x.map(val).join("; ") :
+  typeof x === "object" ? (x.value !== undefined ? val(x.value) : "") : String(x);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const tick = () => new Promise(r => setTimeout(r));
+function setStatus(t, err) { $("status").textContent = t; $("status").classList.toggle("err", !!err); }
+
+/* ---------- Räumliche Struktur: Kernlogik ---------- */
+let HANDLE = null;
+const REF = id => new HANDLE(id);
+const refIds = l => (Array.isArray(l) ? l : l == null ? [] : [l]).map(r => r.value);
+const sval = x => x == null ? "" : typeof x === "object" ? (x.value !== undefined ? sval(x.value) : "") : String(x);
+function idsOf(ifc, m, t, inh) { const v = ifc.GetLineIDsWithType(m, t, inh), o = []; for (let i = 0; i < v.size(); i++) o.push(v.get(i)); return o; }
+const push2 = (map, k, v) => { const a = map.get(k); a ? a.push(v) : map.set(k, [v]); };
+
+/* ---- Starre Transformationen: Spalten x,y,z + Translation t ---- */
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const nrm = a => { const l = Math.hypot(...a) || 1; return a.map(v => v / l); };
+const ID = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1], t: [0, 0, 0] };
+const rot = (A, v) => [0, 1, 2].map(i => A.x[i] * v[0] + A.y[i] * v[1] + A.z[i] * v[2]);
+const apply = (A, v) => rot(A, v).map((c, i) => c + A.t[i]);
+const compose = (A, B) => ({ x: rot(A, B.x), y: rot(A, B.y), z: rot(A, B.z), t: apply(A, B.t) });
+function coords(ifc, m, ref) { if (!ref) return null; const l = ifc.GetLine(m, ref.value, false), c = (l.Coordinates || l.DirectionRatios).map(v => v.value); while (c.length < 3) c.push(0); return c; }
+function axisMat(ifc, m, ref) {
+  if (!ref) return ID;
+  const a = ifc.GetLine(m, ref.value, false);
+  const t = coords(ifc, m, a.Location) || [0, 0, 0];
+  const z = nrm(a.Axis ? coords(ifc, m, a.Axis) : [0, 0, 1]);
+  let x = a.RefDirection ? coords(ifc, m, a.RefDirection) : [1, 0, 0];
+  const d = dot(x, z); x = nrm(x.map((v, i) => v - d * z[i]));
+  return { x, y: cross(z, x), z, t };
+}
+function worldOf(ifc, m, pid) {
+  const lp = ifc.GetLine(m, pid, false);
+  if (!lp.RelativePlacement) return ID;
+  const rel = axisMat(ifc, m, lp.RelativePlacement);
+  return lp.PlacementRelTo ? compose(worldOf(ifc, m, lp.PlacementRelTo.value), rel) : rel;
+}
+
+/* ---- Struktur lesen ---- */
+function readSpatial(ifc, W, m) {
+  HANDLE = W.Handle;
+  const ctx = { nodes: new Map(), roots: [], orphans: [], containRel: new Map(), targetRel: new Map(),
+    aggRel: new Map(), aggByRelating: new Map(), voids: new Map(), fills: new Map(), anyRel: null };
+  const spatial = new Set(idsOf(ifc, m, W.IFCSPATIALELEMENT, true));
+  const agg = new Map(), contain = new Map(), aggregated = new Set();
+  for (const rid of idsOf(ifc, m, W.IFCRELAGGREGATES, false)) {
+    const r = ifc.GetLine(m, rid, false), p = r.RelatingObject.value;
+    for (const c of refIds(r.RelatedObjects)) { push2(agg, p, c); ctx.aggRel.set(c, rid); aggregated.add(c); }
+    if (!ctx.aggByRelating.has(p)) ctx.aggByRelating.set(p, rid);
+    ctx.anyRel = ctx.anyRel ?? r;
+  }
+  for (const rid of idsOf(ifc, m, W.IFCRELCONTAINEDINSPATIALSTRUCTURE, false)) {
+    const r = ifc.GetLine(m, rid, false), s = r.RelatingStructure.value;
+    for (const e of refIds(r.RelatedElements)) { push2(contain, s, e); ctx.containRel.set(e, rid); }
+    if (!ctx.targetRel.has(s)) ctx.targetRel.set(s, rid);
+    ctx.anyRel = ctx.anyRel ?? r;
+  }
+  for (const rid of idsOf(ifc, m, W.IFCRELVOIDSELEMENT, false)) {
+    const r = ifc.GetLine(m, rid, false); push2(ctx.voids, r.RelatingBuildingElement.value, r.RelatedOpeningElement.value);
+  }
+  for (const rid of idsOf(ifc, m, W.IFCRELFILLSELEMENT, false)) {
+    const r = ifc.GetLine(m, rid, false); push2(ctx.fills, r.RelatingOpeningElement.value, r.RelatedBuildingElement.value);
+  }
+  const mk = (id, parent) => {
+    const l = ifc.GetLine(m, id, false);
+    const n = { id, cls: ifc.GetNameFromTypeCode(l.type), name: sval(l.Name), gid: sval(l.GlobalId), parent, placement: l.ObjectPlacement ? l.ObjectPlacement.value : null, elevation: l.Elevation ? Number(sval(l.Elevation)) : null, children: [], elements: contain.get(id) || [] };
+    ctx.nodes.set(id, n);
+    for (const c of agg.get(id) || []) if (spatial.has(c)) n.children.push(mk(c, id));
+    return n;
+  };
+  for (const p of idsOf(ifc, m, W.IFCPROJECT, false)) ctx.roots.push(mk(p, null));
+  const open = new Set(idsOf(ifc, m, W.IFCOPENINGELEMENT, true));
+  ctx.orphans = idsOf(ifc, m, W.IFCELEMENT, true).filter(e => !ctx.containRel.has(e) && !aggregated.has(e) && !open.has(e));
+  return ctx;
+}
+
+/* ---- Verschieben ---- */
+function relOwner(ctx) { return ctx.anyRel ? ctx.anyRel.OwnerHistory : null; }
+
+function moveElements(ifc, W, m, ctx, elIds, targetId) {
+  const spc = elIds.filter(e => ctx.nodes.has(e) && isSpace(ctx.nodes.get(e)));
+  if (spc.length) { let n = 0; for (const x of spc) n += moveSpatial(ifc, W, m, ctx, x, targetId) ? 1 : 0; const rest = elIds.filter(e => !spc.includes(e)); return n + (rest.length ? moveElements(ifc, W, m, ctx, rest, targetId) : 0); }
+  const all = new Set(elIds);
+  for (const h of elIds) for (const o of ctx.voids.get(h) || []) for (const f of ctx.fills.get(o) || []) if (ctx.containRel.has(f)) all.add(f);
+  const tRel = ctx.targetRel.get(targetId);
+  const bySrc = new Map(), toAdd = [];
+  for (const e of all) {
+    const r = ctx.containRel.get(e);
+    if (r === undefined) toAdd.push(e);
+    else if (r !== tRel) push2(bySrc, r, e);
+  }
+  for (const [rid, els] of bySrc) {
+    const rel = ifc.GetLine(m, rid, false), rm = new Set(els);
+    rel.RelatedElements = rel.RelatedElements.filter(r => !rm.has(r.value));
+    rel.RelatedElements.length ? ifc.WriteLine(m, rel) : ifc.DeleteLine(m, rid);
+    toAdd.push(...els);
+  }
+  if (!toAdd.length) return 0;
+  if (tRel !== undefined) {
+    const rel = ifc.GetLine(m, tRel, false);
+    rel.RelatedElements.push(...toAdd.map(REF)); ifc.WriteLine(m, rel);
+  } else {
+    const rel = ifc.CreateIfcEntity(m, W.IFCRELCONTAINEDINSPATIALSTRUCTURE, ifc.CreateIFCGloballyUniqueId(m), relOwner(ctx), null, null, toAdd.map(REF), REF(targetId));
+    ifc.WriteLine(m, rel);
+  }
+  return toAdd.length;
+}
+
+function moveSpatial(ifc, W, m, ctx, id, newParentId) {
+  const sub = new Set(), walk = n => { sub.add(n.id); n.children.forEach(walk); };
+  walk(ctx.nodes.get(id));
+  if (sub.has(newParentId)) throw new Error("Ein Knoten kann nicht in sich selbst oder einen Unterknoten verschoben werden.");
+  const rid = ctx.aggRel.get(id), target = ctx.aggByRelating.get(newParentId);
+  if (rid !== undefined && rid === target) return 0;
+  if (rid !== undefined) {
+    const rel = ifc.GetLine(m, rid, false);
+    rel.RelatedObjects = rel.RelatedObjects.filter(r => r.value !== id);
+    rel.RelatedObjects.length ? ifc.WriteLine(m, rel) : ifc.DeleteLine(m, rid);
+  }
+  if (target !== undefined) {
+    const rel = ifc.GetLine(m, target, false); rel.RelatedObjects.push(REF(id)); ifc.WriteLine(m, rel);
+  } else {
+    ifc.WriteLine(m, ifc.CreateIfcEntity(m, W.IFCRELAGGREGATES, ifc.CreateIFCGloballyUniqueId(m), relOwner(ctx), null, null, REF(newParentId), [REF(id)]));
+  }
+  return 1;
+}
+
+/* ---- Höhenanalyse ---- */
+const SLAB_EXCL = new Set(["ROOF", "LANDING", "PAVING", "SIDEWALK", "TRACKSLAB", "WEARING"]);
+const PREFIX = { EXA: 1e18, PETA: 1e15, TERA: 1e12, GIGA: 1e9, MEGA: 1e6, KILO: 1e3, HECTO: 100, DECA: 10, DECI: .1, CENTI: .01, MILLI: .001, MICRO: 1e-6, NANO: 1e-9 };
+function unitScale(ifc, m, ref) {
+  const u = ifc.GetLine(m, ref, false);
+  if (u.ConversionFactor) {
+    const mw = ifc.GetLine(m, u.ConversionFactor.value, false);
+    return Number(sval(mw.ValueComponent)) * unitScale(ifc, m, mw.UnitComponent.value);
+  }
+  return PREFIX[sval(u.Prefix)] || 1;
+}
+/* Faktor Dateieinheit -> Meter */
+function lengthScale(ifc, W, m) {
+  try {
+    const p = idsOf(ifc, m, W.IFCPROJECT, false)[0], pl = ifc.GetLine(m, p, false);
+    const ua = ifc.GetLine(m, pl.UnitsInContext.value, false);
+    for (const r of refIds(ua.Units)) {
+      const ul = ifc.GetLine(m, r, false);
+      if (sval(ul.UnitType) === "LENGTHUNIT") return unitScale(ifc, m, r);
+    }
+  } catch (e) { console.warn("Einheit unbekannt, nehme Meter", e); }
+  return 1;
+}
+/* z-Bereiche in METERN aus der Geometrie (StreamMeshes skaliert selbst). web-ifc liefert Y-up: IFC-Z = Y der Ausgabe. */
+function bboxChunk(ifc, m, ids, res, sc) {   // BBox-Mitte (X,Y in IFC-Achsen) aus der Geometrie
+  ifc.StreamMeshes(m, ids, mesh => {
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (let i = 0; i < mesh.geometries.size(); i++) {
+      const g = mesh.geometries.get(i), geo = ifc.GetGeometry(m, g.geometryExpressID);
+      const v = ifc.GetVertexArray(geo.GetVertexData(), geo.GetVertexDataSize()), t = g.flatTransformation;
+      for (let k = 0; k < v.length; k += 6) {
+        const x = t[0] * v[k] + t[4] * v[k + 1] + t[8] * v[k + 2] + t[12], y = -(t[2] * v[k] + t[6] * v[k + 1] + t[10] * v[k + 2] + t[14]);
+        if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y;
+      }
+      geo.delete();
+    }
+    if (isFinite(x0)) res.set(mesh.expressID, [(x0 + x1) / 2 * sc, (y0 + y1) / 2 * sc]);
+  });
+}
+function zRangesChunk(ifc, m, ids, res) {
+  ifc.StreamMeshes(m, ids, mesh => {
+    let lo = Infinity, hi = -Infinity;
+    for (let i = 0; i < mesh.geometries.size(); i++) {
+      const g = mesh.geometries.get(i), geo = ifc.GetGeometry(m, g.geometryExpressID);
+      const v = ifc.GetVertexArray(geo.GetVertexData(), geo.GetVertexDataSize()), t = g.flatTransformation;
+      for (let k = 0; k < v.length; k += 6) {
+        const z = t[1] * v[k] + t[5] * v[k + 1] + t[9] * v[k + 2] + t[13];
+        if (z < lo) lo = z; if (z > hi) hi = z;
+      }
+      geo.delete();
+    }
+    if (isFinite(lo)) res.set(mesh.expressID, [lo, hi, false]);
+  });
+}
+function placementZ(ifc, m, id, scale) {
+  const l = ifc.GetLine(m, id, false), p = l.ObjectPlacement && l.ObjectPlacement.value;
+  return p ? worldOf(ifc, m, p).t[2] * scale : null;
+}
+function placementXY(ifc, m, id, scale) {
+  const l = ifc.GetLine(m, id, false), p = l.ObjectPlacement && l.ObjectPlacement.value;
+  if (!p) return null;
+  const t = worldOf(ifc, m, p).t;
+  return [t[0] * scale, t[1] * scale];
+}
+
+const GEO_B = "https://www.ogd.stadt-zuerich.ch/wfs/geoportal/";
+const geoCache = new Map();
+const geoLoadCache = new Set();
+const streetGeoms = new Map();
+const quartierGeoms = new Map();
+let gStreetWin = new Set();
+const wfs = async (svc, type, x, y, r) => {
+  const u = `${GEO_B}${svc}?service=WFS&version=1.0.0&request=GetFeature&typename=${type}&outputFormat=GeoJSON&srsName=EPSG:2056&bbox=${x - r},${y - r},${x + r},${y + r}`;
+  glog("[Geo] Suche", type, { x, y, r }, u);
+  const res = await fetch(u);
+  if (!res.ok) { console.warn("[Geo] HTTP", res.status, type, u); throw new Error(type + ": HTTP " + res.status); }
+  const fs = (await res.json()).features || [];
+  glog("[Geo] Treffer", type, fs.length, fs.slice(0, 5).map(f => f.properties));
+  return fs;
+};
+const prop = (p, k) => { const f = Object.keys(p).find(n => n.toLowerCase() === k); return f ? p[f] : undefined; };
+const fz = (p, re) => { const f = Object.keys(p).find(n => re.test(n)); return f ? p[f] : undefined; };
+const lines = g => g.type === "LineString" ? [g.coordinates] : g.type === "MultiLineString" ? g.coordinates : [];
+const rings = g => g.type === "Polygon" ? [g.coordinates] : g.type === "MultiPolygon" ? g.coordinates : [];
+const dSeg = (px, py, a, b) => {
+  const dx = b[0] - a[0], dy = b[1] - a[1], l = dx * dx + dy * dy;
+  let t = l ? ((px - a[0]) * dx + (py - a[1]) * dy) / l : 0; t = Math.max(0, Math.min(1, t));
+  return Math.hypot(px - a[0] - t * dx, py - a[1] - t * dy);
+};
+const inRing = (px, py, r) => {
+  let c = false;
+  for (let i = 0, j = r.length - 1; i < r.length; j = i++) {
+    const [xi, yi] = r[i], [xj, yj] = r[j];
+    if ((yi > py) !== (yj > py) && px < (xj - xi) * (py - yi) / (yj - yi) + xi) c = !c;
+  }
+  return c;
+};
+const inPoly = (px, py, poly) => inRing(px, py, poly[0]) && !poly.slice(1).some(h => inRing(px, py, h));
+async function street(x, y) {
+  for (const r of [100, 300, 1000]) {
+    const fs = await wfs("Strassennamenverzeichnis", "sv_str_lin", x, y, r);
+    let best = null;
+    for (const f of fs) {
+      if (!f.geometry) continue;
+      for (const ln of lines(f.geometry))
+        for (let i = 0; i < ln.length - 1; i++) {
+          const d = dSeg(x, y, ln[i], ln[i + 1]);
+          if (!best || d < best.d) best = { d, p: f.properties, geom: f.geometry };
+        }
+    }
+    glog("[Geo] Strasse bei r=" + r, best ? { d: best.d, p: best.p } : "nichts");
+    if (best) return best;
+  }
+  console.warn("[Geo] Keine Strasse gefunden", x, y);
+  return null;
+}
+async function quartier(x, y) {
+  const fs = await wfs("Quartiere__basierend_auf_Vermessungsbezirken_", "adm_vermbezirke_a", x, y, 5);
+  for (const f of fs)
+    if (f.geometry && rings(f.geometry).some(p => inPoly(x, y, p))) {
+      const p = f.properties, name = prop(p, "name") ?? fz(p, /^q.*name|^qname/i) ?? fz(p, /name/i) ?? "?", key = (prop(p, "kuerzel") ?? fz(p, /^q.*(k(ue|ü)?rz|kurz)|^qku/i) ?? fz(p, /k(ue|ü)?rz|kurz/i) ?? "?") + " : " + name;
+      if (!quartierGeoms.has(key)) quartierGeoms.set(key, { name, qn: name, qk: key.split(" : ")[0], geom: f.geometry });
+      glog("[Geo] Quartier", p); return p;
+    }
+  console.warn("[Geo] Kein Quartier gefunden", x, y, "Kandidaten:", fs.length);
+  return null;
+}
+let GEO_R = 40, GEO_MIN = 0.02;
+const geoParams = () => { GEO_R = Math.max(5, parseFloat($("gr").value) || 40); GEO_MIN = Math.max(0, parseFloat($("gm").value) || 0) / 100; };
+const sCand = (p, d, geom) => { const sn = prop(p, "str_name") ?? "?", si = prop(p, "str_nr") ?? "?"; return { k: sn + "|" + si, sn, si, d, geom }; };
+const streetHue = k => { let h = 0; for (let i = 0; i < k.length; i++) h = (h * 31 + k.charCodeAt(i)) >>> 0; return h % 360; };
+const streetCol = k => `hsl(${streetHue(k)},70%,45%)`;
+async function streetCands(x, y) {
+  const Rdraw = 400;
+  const fs = await wfs("Strassennamenverzeichnis", "sv_str_lin", x, y, Rdraw), m = new Map();
+  for (const f of fs) {
+    if (!f.geometry) continue;
+    let d = Infinity;
+    for (const ln of lines(f.geometry)) for (let i = 0; i < ln.length - 1; i++) d = Math.min(d, dSeg(x, y, ln[i], ln[i + 1]));
+    const c = sCand(f.properties, d, f.geometry);
+    if (!streetGeoms.has(c.k)) streetGeoms.set(c.k, { sn: c.sn, si: c.si, lns: lines(f.geometry) });
+    else {
+      const sg = streetGeoms.get(c.k), existing = new Set(sg.lns.map(l => JSON.stringify(l)));
+      for (const ln of lines(f.geometry)) if (!existing.has(JSON.stringify(ln))) sg.lns.push(ln);
+    }
+    if (d <= GEO_R) {
+      const o = m.get(c.k);
+      if (!o || d < o.d) m.set(c.k, c);
+    }
+  }
+  if (m.size) return [...m.values()];
+  const s = await street(x, y);
+  if (s) {
+    const c = sCand(s.p, s.d, s.geom);
+    if (s.geom && !streetGeoms.has(c.k)) streetGeoms.set(c.k, { sn: c.sn, si: c.si, lns: lines(s.geom) });
+    return [c];
+  }
+  return [];
+}
+async function loadGeoData(x, y) {
+  const key = Math.round(x) + "," + Math.round(y) + "|" + GEO_R;
+  if (geoLoadCache.has(key)) return;
+  await Promise.all([streetCands(x, y), quartier(x, y)]);
+  geoLoadCache.add(key);
+}
+function geoFor(x, y) {
+  const key = Math.round(x) + "," + Math.round(y) + "|" + GEO_R;
+  if (geoCache.has(key)) return geoCache.get(key);
+  const byStreet = new Map();
+  for (const [k, sg] of streetGeoms) {
+    let d = Infinity;
+    for (const ln of sg.lns) for (let i = 0; i < ln.length - 1; i++) d = Math.min(d, dSeg(x, y, ln[i], ln[i + 1]));
+    if (d <= GEO_R) byStreet.set(k, { k, sn: sg.sn, si: sg.si, d });
+  }
+  let qn = "–", qk = "–";
+  for (const [key, q] of quartierGeoms) {
+    if (rings(q.geom).some(poly => inPoly(x, y, poly))) { qn = q.qn || q.name || "?"; qk = q.qk || key.split(" : ")[0]; break; }
+  }
+  const r = { r: GEO_R, cands: [...byStreet.values()], qn, qk };
+  geoCache.set(key, r);
+  return r;
+}
+function resolveGeo() {
+  const cnt = new Map(); for (const c of candRes.values()) for (const t of c.cands) cnt.set(t.k, (cnt.get(t.k) || 0) + 1);
+  const min = candRes.size * GEO_MIN, win = new Set();
+  for (const [id, c] of candRes) {
+    let b = null;
+    for (const t of c.cands) {
+      const n = cnt.get(t.k), sc = [n >= min ? 1 : 0, n, -t.d];
+      if (!b || sc[0] > b.sc[0] || (sc[0] === b.sc[0] && (sc[1] > b.sc[1] || (sc[1] === b.sc[1] && sc[2] > b.sc[2])))) b = { t, sc };
+    }
+    const t = b && b.t; if (t) win.add(t.k);
+    geoRes.set(id, { sn: t ? t.sn : "–", si: t ? t.si : "–", sd: t ? t.d : null, qn: c.qn, qk: c.qk, ...geoMan.get(id) });
+  }
+  gStreetWin = win;
+  return win.size;
+}
+
+/* Alle Höhen in Metern. Geschosshöhen: Basis aus Platzierung (P), Elevation-Attribut (E) oder
+   Elevation + Gebäude-Platzierung (EB). Oberkante = nächstes Geschoss im selben Gebäude, oberstes Geschoss =
+   Basis + Median der übrigen Geschosshöhen (sonst höchstes Element). opt: {source, over, tol}. */
+function storeyRanges(ifc, m, ctx, zr, scale, opt = {}) {
+  const over = opt.over || new Map(), storeys = [...ctx.nodes.values()].filter(isStorey), vals = new Map();
+  const zOf = pl => pl ? worldOf(ifc, m, pl).t[2] * scale : null;
+  for (const n of storeys) {
+    const par = ctx.nodes.get(n.parent), E = n.elevation != null && isFinite(n.elevation) ? n.elevation * scale : null;
+    vals.set(n.id, { P: zOf(n.placement), E, EB: E != null ? E + (par ? zOf(par.placement) || 0 : 0) : null });
+  }
+  const cache = opt.cache || new Map();
+  const isFloorSlab = e => {
+    let c = cache.get(e);
+    if (c === undefined) {
+      c = false;
+      if (ifc.GetNameFromTypeCode(ifc.GetLineType(m, e)).toUpperCase().startsWith("IFCSLAB")) c = !SLAB_EXCL.has(sval(ifc.GetLine(m, e, false).PredefinedType));
+      cache.set(e, c);
+    }
+    return c;
+  };
+  const floorSlabBottom = (n, zref) => {            // Unterkante der Bodenplatte(n), deren Oberkante nahe der Geschosshöhe liegt
+    const win = Math.max(0.5, opt.tol || 0); let lo = Infinity;
+    for (const e of n.elements) {
+      const z = zr.get(e); if (!z || z[2] || !isFloorSlab(e)) continue;
+      if (z[1] >= zref - win && z[1] <= zref + win && z[0] < lo) lo = z[0];
+    }
+    return isFinite(lo) ? lo : null;
+  };
+  const build = key => {
+    const out = new Map(), groups = new Map();
+    for (const n of storeys) {
+      const v = vals.get(n.id), ov = over.get(n.id) || {};
+      const zref = v[key] ?? v.P ?? v.E ?? v.EB;
+      let z0 = ov.z0 != null ? ov.z0 : zref, slab = null;
+      if (z0 == null || !isFinite(z0)) continue;
+      if (opt.slab && ov.z0 == null && zr.size) { slab = floorSlabBottom(n, zref); if (slab != null) z0 = slab; }
+      const r = { id: n.id, z0, z1: null, est: "", lo: Infinity, hi: -Infinity, P: v.P, E: v.E, EB: v.EB, zref, slab: slab != null, slabOn: !!opt.slab, manual: ov.z0 != null };
+      for (const e of n.elements) { const z = zr.get(e); if (z) { r.lo = Math.min(r.lo, z[0]); r.hi = Math.max(r.hi, z[1]); } }
+      out.set(n.id, r); push2(groups, n.parent, r);
+    }
+    for (const list of groups.values()) {
+      list.sort((a, b) => a.z0 - b.z0);
+      const hs = []; list.forEach((r, i) => { if (i + 1 < list.length) { r.z1 = list[i + 1].z0; r.est = list[i + 1].slab ? "Unterkante Bodenplatte des nächsten Geschosses" : "nächstes Geschoss"; hs.push(r.z1 - r.z0); } });
+      hs.sort((a, b) => a - b);
+      const top = list[list.length - 1];
+      if (hs.length) { top.z1 = top.z0 + hs[hs.length >> 1]; top.est = "Median der übrigen"; }
+      else if (isFinite(top.hi)) { top.z1 = Math.max(top.hi, top.z0); top.est = "höchstes Element"; }
+      else { top.z1 = top.z0; top.est = "unbekannt"; }
+    }
+    for (const r of out.values()) { const o = over.get(r.id); if (o && o.z1 != null) { r.z1 = o.z1; r.est = "manuell"; } }
+    return out;
+  };
+  let key = opt.source && opt.source !== "auto" ? opt.source : null;
+  if (!key) {
+    if (zr.size) {                                                    // nach Datenlage: wenigste Elemente, die nicht passen
+      let best = Infinity;
+      for (const k of ["P", "E", "EB"]) {
+        if (!storeys.every(n => vals.get(n.id)[k] != null)) continue;
+        const rk = build(k); let bad = 0;
+        for (const r of rk.values()) if (r.z1 - r.z0 < 1e-6) bad += 1e6;      // Geschosse ohne Höhe sind nie die richtige Quelle
+        for (const st of analyze(ifc, m, ctx, zr, rk, opt.tol || 0).values()) if (st.state === "bad" || st.state === "warn") bad++;
+        if (bad < best) { best = bad; key = k; }
+      }
+    } else {                                                          // ohne Geometrie: P, außer P ist nicht unterscheidbar
+      const dist = k => { const g = new Map(); for (const n of storeys) { const v = vals.get(n.id)[k]; if (v != null) (g.get(n.parent) || g.set(n.parent, new Set()).get(n.parent)).add(Math.round(v * 1000)); } return [...g.values()].reduce((a, s) => a + s.size, 0); };
+      key = dist("P") < storeys.length && dist("E") > dist("P") ? "E" : "P";
+    }
+  }
+  const out = build(key || "P"); out.src = key || "P";
+  return out;
+}
+
+const isStorey = n => n.cls.toUpperCase() === "IFCBUILDINGSTOREY";
+const isSpace = n => n.cls.toUpperCase() === "IFCSPACE";
+const elsOf = n => n.elements.concat(n.children.filter(isSpace).map(c => c.id));
+const ovl = (a0, a1, b0, b1) => Math.max(0, Math.min(a1, b1) - Math.max(a0, b0));
+/* Kandidaten-Geschosse für einen Container */
+function candidates(ctx, ranges, node) {
+  const list = [];
+  if (isStorey(node)) { const p = node.parent; for (const r of ranges.values()) if (ctx.nodes.get(r.id).parent === p) list.push(r); return list; }
+  const walk = n => { const r = ranges.get(n.id); if (r) list.push(r); n.children.forEach(walk); };
+  if (node.children && node.children.length) walk(node);
+  return list.length ? list : [...ranges.values()];
+}
+/* Bewertung je Element. state: ok | warn | bad | reco | none */
+function analyze(ifc, m, ctx, zr, ranges, tol, extraNode) {
+  const ev = new Map();
+  const nodes = [...ctx.nodes.values()]; if (extraNode) nodes.push(extraNode);
+  for (const n of nodes) for (const id of elsOf(n)) {
+    const z = zr.get(id);
+    if (!z) { ev.set(id, { state: "none" }); continue; }
+    const [zmin, zmax] = z, h = Math.max(zmax - zmin, 1e-9), cands = candidates(ctx, ranges, n);
+    const score = r => (zmax - zmin) < 1e-6 ? (zmin >= r.z0 - 1e-9 && zmin < r.z1 ? 1 : 0) : ovl(zmin, zmax, r.z0, r.z1) / h;
+    const cur = isStorey(n) ? ranges.get(n.id) : null;
+    let best = null, bs = -1;
+    for (const r of cands) { const s = score(r); if (s > bs + 1e-9 || (cur && r === cur && s >= bs - 1e-9)) { best = r; bs = s; } }
+    if (bs <= 0 && cands.length) {                                   // außerhalb aller Geschosse: nächstgelegenes
+      const c = (zmin + zmax) / 2; best = cands.reduce((a, r) => Math.abs(c - (r.z0 + r.z1) / 2) < Math.abs(c - (a.z0 + a.z1) / 2) ? r : a);
+    }
+    const base = { zmin, zmax, pt: z[2] };
+    if (!cur) { ev.set(id, { ...base, state: best ? "reco" : "none", reco: best ? best.id : null, part: bs }); continue; }
+    if (zmin >= cur.z0 - tol && zmax <= cur.z1 + tol) { ev.set(id, { ...base, state: "ok" }); continue; }
+    const curScore = score(cur);
+    if (best && best !== cur && bs > curScore + 1e-9) ev.set(id, { ...base, state: "bad", reco: best.id, part: bs, curPart: curScore });
+    else ev.set(id, { ...base, state: "warn", over: Math.max(0, zmax - cur.z1), under: Math.max(0, cur.z0 - zmin) });
+  }
+  return ev;
+}
+
+/* Knoten samt Unterknoten und allen zugewiesenen Elementen löschen */
+function deleteDeep(ifc, W, m, ctx, id) {
+  const n = ctx.nodes.get(id);
+  if (!n) throw new Error("Knoten nicht gefunden.");
+  if (n.cls.toUpperCase() === "IFCPROJECT") throw new Error("Das Projekt kann nicht gelöscht werden.");
+  const N = new Set(), E = new Set(), sub = x => { N.add(x.id); x.children.forEach(sub); };
+  sub(n);
+  const addEl = e => {
+    if (E.has(e)) return; E.add(e);
+    for (const o of ctx.voids.get(e) || []) E.add(o);
+    const r = ctx.aggByRelating.get(e);
+    if (r !== undefined) for (const c of refIds(ifc.GetLine(m, r, false).RelatedObjects)) addEl(c);
+  };
+  for (const k of N) ctx.nodes.get(k).elements.forEach(addEl);
+  const X = new Set([...N, ...E]), errs = [];
+  for (const rid of idsOf(ifc, m, W.IFCRELATIONSHIP, true)) {
+    let l; try { l = ifc.GetLine(m, rid, false); } catch (e) { continue; }
+    let drop = false, ch = false;
+    for (const k of Object.keys(l)) {
+      const v = l[k];
+      if (Array.isArray(v)) {
+        if (v.length && v[0] && v[0].type === 5 && v.some(x => X.has(x.value))) { l[k] = v.filter(x => !X.has(x.value)); ch = true; if (!l[k].length) drop = true; }
+      } else if (v && v.type === 5 && X.has(v.value) && /^Relat/.test(k)) drop = true;
+    }
+    try { if (drop) ifc.DeleteLine(m, rid); else if (ch) ifc.WriteLine(m, l); } catch (e) { errs.push("#" + rid + ": " + e.message); }
+  }
+  if (errs.length) throw new Error("Verknüpfungen konnten nicht angepasst werden: " + errs.slice(0, 3).join("; "));
+  for (const k of X) { try { ifc.DeleteLine(m, k); } catch (e) { console.warn("[Löschen] #" + k, e); } }
+  return { els: E.size, X };
+}
+
+/* Modell verschieben: Wurzel-Platzierungen (ohne PlacementRelTo) auf kopierte Achsen mit Offset umhängen; d in Modelleinheiten */
+function shiftModel(ifc, W, m, d) {
+  const axes = new Map();
+  const clone = a => {
+    const al = ifc.GetLine(m, a, false);
+    if (!al.Location) return null;
+    const pl = ifc.GetLine(m, al.Location.value, false), C = pl.Coordinates[0].constructor;
+    ifc.WriteLine(m, ifc.CreateIfcEntity(m, W.IFCCARTESIANPOINT, pl.Coordinates.map((c, i) => new C(c.value + (d[i] || 0)))));
+    const pid = ifc.GetMaxExpressID(m);
+    ifc.WriteLine(m, ifc.CreateIfcEntity(m, ifc.GetLineType(m, a), REF(pid), ...(ifc.GetLineType(m, a) === W.IFCAXIS2PLACEMENT3D ? [al.Axis, al.RefDirection] : [al.RefDirection])));
+    return ifc.GetMaxExpressID(m);
+  };
+  let n = 0;
+  for (const pid of idsOf(ifc, m, W.IFCLOCALPLACEMENT, false)) {
+    const lp = ifc.GetLine(m, pid, false);
+    if (lp.PlacementRelTo || !lp.RelativePlacement) continue;
+    const a = lp.RelativePlacement.value;
+    if (!axes.has(a)) axes.set(a, clone(a));
+    const na = axes.get(a); if (na == null) continue;
+    lp.RelativePlacement = REF(na); ifc.WriteLine(m, lp); n++;
+  }
+  return n;
+}
+
+/* Leeren räumlichen Knoten samt Verknüpfungen löschen */
+function deleteSpatial(ifc, W, m, ctx, id) {
+  const n = ctx.nodes.get(id);
+  if (!n) throw new Error("Knoten nicht gefunden.");
+  if (n.cls.toUpperCase() === "IFCPROJECT") throw new Error("Das Projekt kann nicht gelöscht werden.");
+  if (n.elements.length || n.children.length) throw new Error("Der Knoten ist nicht leer.");
+  const errs = [];
+  for (const rid of idsOf(ifc, m, W.IFCRELATIONSHIP, true)) {
+    let l; try { l = ifc.GetLine(m, rid, false); } catch (e) { continue; }
+    let drop = false, changed = false;
+    for (const k of Object.keys(l)) {
+      const v = l[k];
+      if (Array.isArray(v)) {
+        if (v.length && v[0] && v[0].type === 5 && v.some(x => x.value === id)) { l[k] = v.filter(x => x.value !== id); changed = true; if (!l[k].length) drop = true; }
+      } else if (v && v.type === 5 && v.value === id && /^Relating/.test(k)) drop = true;
+    }
+    if (!drop && !changed) continue;
+    try { drop ? ifc.DeleteLine(m, rid) : ifc.WriteLine(m, l); } catch (e) { errs.push("#" + rid + ": " + e.message); }
+  }
+  if (errs.length) throw new Error("Verknüpfungen konnten nicht angepasst werden: " + errs.slice(0, 3).join("; "));
+  ifc.DeleteLine(m, id);
+  return 1;
+}
+
+/* ---------- Laden & Parsen ---------- */
+async function load(file, bytes) {
+  try {
+    await ready;
+    setStatus("Lese Datei …"); await tick();
+    if (model !== null) { ifc.CloseModel(model); model = null; }
+    fileName = file.name;
+    model = ifc.OpenModel(bytes || new Uint8Array(await file.arrayBuffer()));
+    rows = []; byKey = new Map(); elOrd.clear(); rowsDirty = false;
+
+    const refs = l => (Array.isArray(l) ? l : l == null ? [] : [l]).map(r => r.value);
+    const defs = new Map(), typeOf = new Map();   // Element -> [Pset-IDs] / Typ-ID
+
+    setStatus("Lese Beziehungen …"); await tick();
+    let v = ifc.GetLineIDsWithType(model, WebIFC.IFCRELDEFINESBYPROPERTIES);
+    for (let i = 0; i < v.size(); i++) {
+      const rel = ifc.GetLine(model, v.get(i), false);
+      const sets = refs(rel.RelatingPropertyDefinition);
+      for (const o of refs(rel.RelatedObjects)) defs.set(o, (defs.get(o) || []).concat(sets));
+    }
+    v = ifc.GetLineIDsWithType(model, WebIFC.IFCRELDEFINESBYTYPE);
+    for (let i = 0; i < v.size(); i++) {
+      const rel = ifc.GetLine(model, v.get(i), false);
+      for (const o of refs(rel.RelatedObjects)) typeOf.set(o, rel.RelatingType.value);
+    }
+
+    const setCache = new Map();
+    const readSet = sid => {
+      if (setCache.has(sid)) return setCache.get(sid);
+      const l = ifc.GetLine(model, sid, false), out = [];
+      const set = val(l.Name) || "#" + sid;
+      const walk = (list, pre) => {
+        for (const pid of refs(list)) {
+          const p = ifc.GetLine(model, pid, false), n = pre + val(p.Name);
+          if (p.HasProperties) { walk(p.HasProperties, n + "."); continue; }
+          let f = null, ed = false, value = "";
+          if (p.NominalValue !== undefined) { f = "NominalValue"; ed = p.NominalValue != null; value = val(p.NominalValue); }
+          else {
+            const q = QF.find(k => p[k] !== undefined);
+            if (q) { f = q; ed = p[q] != null; value = val(p[q]); }
+            else value = EXTRA.filter(k => p[k] != null).map(k => val(p[k])).join(" … ");
+          }
+          out.push({ set, prop: n, value, f, ed, pid, sid, why: ed ? "" : f ? "Kein Wert gesetzt (leer in der Datei)" : "Aufzählung, Liste, Bereich oder Verweis: nur lesbar" });
+        }
+      };
+      walk(l.HasProperties || l.Quantities, "");
+      setCache.set(sid, out);
+      return out;
+    };
+
+    const push = pushRow;
+
+    ctx = null; spRows = []; ensureCtx();
+    const ids0 = ifc.GetLineIDsWithType(model, WebIFC.IFCPRODUCT, true), pj = ifc.GetLineIDsWithType(model, WebIFC.IFCPROJECT);
+    const ids = { size: () => ids0.size() + pj.size(), get: k => k < ids0.size() ? ids0.get(k) : pj.get(k - ids0.size()) };
+    const n = ids.size();
+    for (let k = 0; k < n; k++) {
+      const id = ids.get(k);
+      try {
+        const l = ifc.GetLine(model, id, false);
+        const b = { id, cls: ifc.GetNameFromTypeCode(l.type), name: val(l.Name), gid: val(l.GlobalId) };
+        for (const a of ATTRS) if (l[a] != null) push({ ...b, set: "Attribute", prop: a, value: val(l[a]), f: a, ed: true, tid: id });
+        if (l.PredefinedType != null) push({ ...b, set: "Attribute", prop: "PredefinedType", value: val(l.PredefinedType), ed: false, why: "Aufzählung (PredefinedType): nur lesbar" });
+        for (const sid of defs.get(id) || []) for (const p of readSet(sid)) push({ ...b, ...p, tid: p.pid });
+        if (!ctx.nodes.has(id)) for (const [sp, prop] of [["IFCSITE", "IfcSite"], ["IFCBUILDING", "IfcBuilding"], ["IFCBUILDINGSTOREY", "IfcBuildingStorey"]]) { push({ ...b, set: "Räumliche Struktur", prop, value: "", ed: false, sp, nid: -1, tid: id }); spRows.push(rows[rows.length - 1]); }
+        const t = typeOf.get(id);
+        if (t) for (const sid of refs(ifc.GetLine(model, t, false).HasPropertySets)) for (const p of readSet(sid))
+          push({ ...b, ...p, set: "Typ: " + p.set, tid: p.pid });
+      } catch (e) { console.warn("Element", id, e); }
+      if (k % 100 === 99) { setStatus(`Parse Elemente ${k + 1} / ${n}`); await tick(); }
+    }
+    setStatus(`${file.name}: ${n.toLocaleString("de")} Elemente, ${rows.length.toLocaleString("de")} Zeilen im Cache.`);
+    fillFilters(); $("drop").hidden = true;
+    refreshSpatialRows(); sel.clear(); moves = 0; zr = new Map(); over.clear(); patches.clear(); undoStack.length = 0; updUndo(); slabCache.clear(); collapsed.clear(); analyzed = false; ranges = null; ev = null; scaleFor = null; xyCache.clear(); bbCache.clear(); geoRes.clear(); candRes.clear(); geoMan.clear(); geoCache.clear(); geoLoadCache.clear(); streetGeoms.clear(); quartierGeoms.clear(); gStreetWin = new Set();
+    $("tabs").hidden = false; showTab("props");
+    $("save").disabled = $("saveb").disabled = $("saves").disabled = false;
+    applyFilter();
+  } catch (e) { console.error(e); setStatus("Fehler beim Parsen: " + e.message, true); }
+}
+
+/* ---------- Filter & Tabelle ---------- */
+function fillFilters() {
+  const opts = (sel, label, vals) => {
+    sel.innerHTML = `<option value="">${label}</option>` + [...vals].sort().map(x => `<option>${esc(x)}</option>`).join("");
+  };
+  opts($("fcls"), "Alle Klassen", new Set(rows.map(r => r.cls)));
+  opts($("fset"), "Alle Psets", new Set(rows.map(r => r.set)));
+  $("q").value = $("fname").value = $("fprop").value = $("fval").value = ""; $("fchg").checked = false;
+}
+function applyFilter() {
+  const q = $("q").value.trim().toLowerCase(), c = $("fcls").value, s = $("fset").value, chg = $("fchg").checked, fn = $("fname").value.trim().toLowerCase(), fp = $("fprop").value.trim().toLowerCase(), fv = $("fval").value.trim().toLowerCase();
+  view = rows.filter(r => !r.deleted && (!c || r.cls === c) && (!s || r.set === s) && (!chg || r.value !== r.orig) && (!fn || (r.name || "").toLowerCase().includes(fn)) && (!fp || (r.prop || "").toLowerCase().includes(fp)) && (!fv || r.value.toLowerCase().includes(fv)) && (!q || r.hay.includes(q) || r.value.toLowerCase().includes(q)));
+  if (rowsDirty) view.sort((a, b) => elOrd.get(a.id) - elOrd.get(b.id));
+  page = 0; render();
+}
+function render() {
+  const pages = Math.max(1, Math.ceil(view.length / PAGE));
+  page = Math.min(page, pages - 1);
+  const slice = view.slice(page * PAGE, (page + 1) * PAGE);
+  let html = "", gi = 0;
+  const SPO = spOptions ? (ctx ? spOptions() : {}) : {};
+  for (let k = 0; k < slice.length;) {          // aufeinanderfolgende Zeilen desselben Elements (GlobalId) zusammenfassen
+    let e = k + 1; while (e < slice.length && slice[e].id === slice[k].id) e++;
+    gi++;
+    for (let j = k; j < e; j++) {
+      const r = slice[j];
+      html += `<tr data-i="${r.i}" class="g${gi % 2}${j === k ? " gfirst" : ""}${r.value !== r.orig ? " changed" : ""}">` +
+        (j === k ? `<td class="num gcell" rowspan="${e - k}">${r.id}</td><td class="gcell" rowspan="${e - k}">${esc(r.cls)}</td><td class="gcell" rowspan="${e - k}" title="${esc(r.name)}">${esc(r.name)}</td><td class="gid gcell" rowspan="${e - k}">${esc(r.gid)}</td>` : "") +
+        `<td title="${esc(r.set)}">${esc(r.set)}</td><td title="${esc(r.prop)}">${esc(r.prop)}</td>` +
+        `<td>${r.sp ? `<select aria-label="${esc(r.prop)}">${r.nid < 0 ? `<option value="-1" selected>–</option>` : ""}${(SPO[r.sp] || "").replace(`value="${r.nid}"`, `value="${r.nid}" selected`)}</select>` : r.ed ? `<input value="${esc(r.value)}" aria-label="Wert ${esc(r.prop)}">` : `<div class="ro" title="${esc(r.why || "nicht editierbar")}">🔒 ${esc(r.value)}</div>`}</td></tr>`;
+    }
+    k = e;
+  }
+  $("tb").innerHTML = html;
+  $("pg").textContent = `Seite ${page + 1} / ${pages} · ${view.length.toLocaleString("de")} Zeilen`;
+  $("prev").disabled = page === 0; $("next").disabled = page >= pages - 1;
+  updateInfo(); edScope();
+}
+function changedCount() { const s = new Set(); for (const r of rows) if (!r.deleted && r.value !== r.orig) s.add(r.key); return s.size; }
+function updateInfo() {
+  const n = changedCount(), p = [];
+  if (n) p.push(`${n} Eigenschaft${n > 1 ? "en" : ""} geändert`);
+  if (moves) p.push(`${moves} räumliche Änderung${moves > 1 ? "en" : ""}`);
+  $("info").textContent = p.join(" · ");
+}
+
+/* ---------- Editieren ---------- */
+const RAWIDX = { Name: 2, Description: 3, ObjectType: 4, LongName: 7, Tag: 7 };   // Argumentposition bei IfcProduct-Unterklassen (IFC4/IFC4X3)
+function rawWrite(r, v) {                      // Ausweichweg: Zeile direkt als Rohdaten ändern
+  const i = RAWIDX[r.f];
+  if (i === undefined || r.tid !== r.id) return false;
+  const raw = ifc.GetRawLineData(model, r.tid), t = raw.arguments[i];
+  if (!t || t.type !== 1) return false;
+  raw.arguments[i] = { type: 1, value: String(v) };
+  ifc.WriteRawLineData(model, raw);
+  return true;
+}
+const readBack = r => { const c = ifc.GetLine(model, r.tid, false)[r.f]; return c ? String(c.value) : null; };
+const patches = new Map();   // Zeilen, die web-ifc nicht schreiben kann: "id:feld" -> {id, idx, value}; Korrektur beim Export im Dateitext
+function commit(r, text) {
+  const line = ifc.GetLine(model, r.tid, false), cur = line[r.f];
+  if (cur == null) throw new Error("Wert existiert in der Datei nicht (mehr).");
+  let v = text;
+  if (typeof cur.value === "number") {
+    v = Number(text.replace(",", "."));
+    if (text.trim() === "" || !isFinite(v)) throw new Error("Hier wird eine Zahl erwartet.");
+  }
+  const ok = () => readBack(r) === String(v);
+  let err = null;
+  try { cur.value = v; ifc.WriteLine(model, line); } catch (e) { err = e; }
+  if (!ok()) {                                  // WriteLine schlug fehl oder wurde still ignoriert
+    console.warn("WriteLine ohne Wirkung, versuche Rohdaten-Weg", err);
+    let rawOk = false;
+    try { rawOk = rawWrite(r, v) && ok(); } catch (e) { console.warn("Rohdaten-Weg fehlgeschlagen", e); }
+    if (!rawOk) {
+      if (RAWIDX[r.f] === undefined || r.tid !== r.id) throw err || new Error("web-ifc hat die Änderung nicht übernommen.");
+      try { console.warn("Rohzeile #" + r.tid + ":", JSON.stringify(ifc.GetRawLineData(model, r.tid))); } catch (e) { /* nur Diagnose */ }
+      patches.set(r.key, { id: r.tid, idx: RAWIDX[r.f], value: String(v) });
+      return String(v);
+    }
+  }
+  patches.delete(r.key);
+  return String(v);
+}
+/* Textkorrektur: Argument idx der Zeile #id im exportierten STEP-Text ersetzen */
+function stepString(s) {
+  let o = "";
+  for (const ch of s) {
+    const c = ch.codePointAt(0);
+    if (ch === "'") o += "''"; else if (ch === "\\") o += "\\\\";
+    else if (c >= 32 && c < 127) o += ch;
+    else if (c > 0xFFFF) o += "\\X4\\" + c.toString(16).toUpperCase().padStart(8, "0") + "\\X0\\";
+    else o += "\\X2\\" + c.toString(16).toUpperCase().padStart(4, "0") + "\\X0\\";
+  }
+  return "'" + o + "'";
+}
+function patchStep(data, list) {
+  let txt = ""; for (let i = 0; i < data.length; i += 8192) txt += String.fromCharCode.apply(null, data.subarray(i, i + 8192));
+  for (const p of list) {
+    const mt = new RegExp("(^|\\n)#" + p.id + "\\s*=\\s*[A-Za-z0-9_]+\\s*\\(").exec(txt);
+    if (!mt) throw new Error(`Zeile #${p.id} im Export nicht gefunden`);
+    let i = mt.index + mt[0].length, depth = 1, arg = 0, start = i, str = false;
+    for (; i < txt.length; i++) {
+      const c = txt[i];
+      if (str) { if (c === "'") { if (txt[i + 1] === "'") i++; else str = false; } continue; }
+      if (c === "'") str = true;
+      else if (c === "(") depth++;
+      else if (c === ")") { if (--depth === 0) break; }
+      else if (c === "," && depth === 1) { if (arg === p.idx) break; arg++; start = i + 1; }
+    }
+    if (arg !== p.idx) throw new Error(`Argument ${p.idx} in #${p.id} nicht gefunden`);
+    txt = txt.slice(0, start) + stepString(p.value) + txt.slice(i);
+  }
+  const out = new Uint8Array(txt.length); for (let i = 0; i < txt.length; i++) out[i] = txt.charCodeAt(i) & 255;
+  return out;
+}
+const undoStack = [];
+function pushUndo(label, fn) { undoStack.push({ label, fn }); if (undoStack.length > 50) undoStack.shift(); updUndo(); }
+function updUndo() { const b = $("bundo"); b.disabled = !undoStack.length; b.title = undoStack.length ? "Rückgängig: " + undoStack[undoStack.length - 1].label : "Nichts rückgängig zu machen"; }
+function syncKey(k, v) { for (const x of byKey.get(k) || []) { x.value = v; const tr = $("tb").querySelector(`tr[data-i="${x.i}"]`); if (tr) { tr.classList.toggle("changed", x.value !== x.orig); const i2 = tr.querySelector("input"); if (i2) i2.value = v; } } }
+const keepPage = () => { const p = page; applyFilter(); page = p; render(); };
+function doUndo() {
+  const u = undoStack.pop(); if (!u) return;
+  try { u.fn(); setStatus("Rückgängig: " + u.label); } catch (e) { console.error(e); setStatus("Rückgängig fehlgeschlagen: " + e.message, true); }
+  updUndo(); keepPage();
+}
+$("bundo").onclick = doUndo;
+document.addEventListener("keydown", e => { if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === "z" && tab === "props" && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName) && undoStack.length) { e.preventDefault(); doUndo(); } });
+const valCtors = {};
+function valCtor(kind) {
+  if (valCtors[kind]) return valCtors[kind];
+  let C = null; const code = WebIFC[kind];
+  const ids = ifc.GetLineIDsWithType(model, WebIFC.IFCPROPERTYSINGLEVALUE);
+  for (let i = 0; i < ids.size() && i < 5000 && !C; i++) { const nv = ifc.GetLine(model, ids.get(i), false).NominalValue; if (nv && nv.type === code) C = nv.constructor; }
+  for (const n of ["IFC4", "IFC2X3", "IFC4X3"]) { if (C) break; const N = WebIFC[n]; if (!N) continue; const k = Object.keys(N).find(x => x.toLowerCase() === kind.toLowerCase()); if (k) C = N[k]; }
+  if (!C) throw new Error("Wertetyp " + kind + " nicht verfügbar");
+  return valCtors[kind] = C;
+}
+function mkProp(name, kind, v) {
+  const C = valCtor(kind);
+  ifc.WriteLine(model, ifc.CreateIfcEntity(model, WebIFC.IFCPROPERTYSINGLEVALUE, null, null, null, null));
+  const id = ifc.GetMaxExpressID(model), raw = ifc.GetRawLineData(model, id); raw.arguments[0] = { type: 1, value: name }; ifc.WriteRawLineData(model, raw);
+  const l = ifc.GetLine(model, id, false); l.NominalValue = new C(v); ifc.WriteLine(model, l);
+  const c = ifc.GetLine(model, id, false).NominalValue; if (!c || String(c.value) !== String(v)) throw new Error("Eigenschaft „" + name + "“ konnte nicht angelegt werden.");
+  return id;
+}
+function mkPset(name, pids) {
+  ifc.WriteLine(model, ifc.CreateIfcEntity(model, WebIFC.IFCPROPERTYSET, ifc.CreateIFCGloballyUniqueId(model), relOwner(ctx), null, null, pids.map(REF)));
+  const id = ifc.GetMaxExpressID(model), raw = ifc.GetRawLineData(model, id); raw.arguments[2] = { type: 1, value: name }; ifc.WriteRawLineData(model, raw); return id;
+}
+function mkRel(ids, psid) { ifc.WriteLine(model, ifc.CreateIfcEntity(model, WebIFC.IFCRELDEFINESBYPROPERTIES, ifc.CreateIFCGloballyUniqueId(model), relOwner(ctx), null, null, ids.map(REF), REF(psid))); return ifc.GetMaxExpressID(model); }
+let edMode = null, edDelList = [];
+const edEls = () => { const s = new Set(); for (const r of view) s.add(r.id); return s; };
+function edScope() {
+  const n = edEls().size, f = !!($("q").value.trim() || $("fcls").value || $("fname").value.trim() || $("fset").value || $("fprop").value.trim() || $("fval").value.trim() || $("fchg").checked), e = $("edscope");
+  e.textContent = f ? `→ ${n.toLocaleString("de")} gefilterte Elemente` : `⚠ Kein Filter: wirkt auf alle ${n.toLocaleString("de")} Elemente`; e.classList.toggle("w", !f);
+  $("bnew").disabled = $("bdel").disabled = !n; if (edMode === "del") edDelOpts();
+}
+function edDelOpts() {
+  const m = new Map(); for (const r of view) { if (!r.pid || !r.sid || r.sp || r.set === "Attribute" || r.prop.includes(".")) continue; const k = r.set + "\u0001" + r.prop; (m.get(k) || m.set(k, new Set()).get(k)).add(r.id); }
+  const curSet = $("eddelset").value, curKey = (edDelList[+$("eddelsel").value] || {}).k;
+  edDelList = [...m].sort((a, b) => a[0] < b[0] ? -1 : 1).map(([k, ids]) => ({ k, set: k.split("\u0001")[0], prop: k.split("\u0001")[1], ids }));
+  const sets = [...new Set(edDelList.map(o => o.set))];
+  $("eddelset").innerHTML = sets.map(x => `<option value="${esc(x)}">${esc(x)}</option>`).join(""); if (sets.includes(curSet)) $("eddelset").value = curSet;
+  edDelProps(curKey);
+}
+function edDelProps(keep) {
+  const S = $("eddelset").value; $("eddelsel").innerHTML = edDelList.map((o, i) => o.set === S ? `<option value="${i}">${esc(o.prop)} (${o.ids.size})</option>` : "").join("");
+  const j = edDelList.findIndex(o => o.k === keep && o.set === S); if (j >= 0) $("eddelsel").value = j; edPrev();
+}
+function edPlanNew(S, P) {
+  const ids = edEls(), byEl = new Map();
+  for (const r of rows) if (!r.deleted && r.sid && r.set === S && ids.has(r.id)) (byEl.get(r.id) || byEl.set(r.id, []).get(r.id)).push(r);
+  const has = [], add = new Map(), none = [];
+  for (const id of ids) { const L = byEl.get(id); if (!L) { none.push(id); continue; } const h = L.find(r => r.prop === P); if (h) has.push(h); else { const sid = L[0].sid; (add.get(sid) || add.set(sid, new Set()).get(sid)).add(id); } }
+  return { ids, has, add, none };
+}
+function edPrev() {
+  const el = $("edprev");
+  if (edMode === "del") {
+    const o = edDelList[+$("eddelsel").value]; if (!o) { el.textContent = "Keine löschbare Eigenschaft im Filter."; return; }
+    const pids = new Set(); for (const r of rows) if (!r.deleted && r.pid && r.set === o.set && r.prop === o.prop && o.ids.has(r.id)) pids.add(r.pid);
+    const out = new Set(); for (const r of rows) if (!r.deleted && pids.has(r.pid) && !o.ids.has(r.id)) out.add(r.id);
+    el.textContent = `wird bei ${o.ids.size} Elementen gelöscht` + (out.size ? ` · ⚠ zusätzlich ${out.size} Element(e) ausserhalb des Filters (gleiches Pset)` : ""); return;
+  }
+  const S = $("edset").value.trim(), P = $("edprop").value.trim(); if (!S || !P) { el.textContent = "Pset und Eigenschaft angeben."; return; }
+  const p = edPlanNew(S, P), na = [...p.add.values()].reduce((a, x) => a + x.size, 0);
+  el.textContent = `neu in vorhandenem Pset: ${na} · neues Pset: ${p.none.length} · bereits vorhanden: ${p.has.length} (${$("edmode").value === "over" ? "überschreiben" : "überspringen"})`;
+}
+function edOpen(m) {
+  edMode = edMode === m ? null : m; $("edform").hidden = !edMode; $("bnew").setAttribute("aria-pressed", edMode === "new"); $("bdel").setAttribute("aria-pressed", edMode === "del");
+  if (!edMode) return;
+  for (const id of ["edset", "edprop", "edtype", "edval", "edmode"]) $(id).hidden = m !== "new"; $("eddelset").hidden = $("eddelsel").hidden = m !== "del";
+  $("edgo").textContent = m === "new" ? "Anwenden" : "Löschen"; $("edgo").classList.toggle("danger", m === "del");
+  if (m === "new") $("dlset").innerHTML = [...$("fset").options].map(o => o.value).filter(v => v && v !== "Attribute" && v !== "Räumliche Struktur" && !v.startsWith("Typ: ")).map(v => `<option value="${esc(v)}">`).join("");
+  else edDelOpts();
+  edPrev();
+}
+$("bnew").onclick = () => edOpen("new"); $("bdel").onclick = () => edOpen("del"); $("edcancel").onclick = () => edOpen(edMode);
+for (const id of ["edset", "edprop", "edtype", "edval", "edmode", "eddelsel"]) $(id).onchange = edPrev;
+$("eddelset").onchange = () => edDelProps();
+$("freset").onclick = () => { $("q").value = $("fname").value = $("fprop").value = $("fval").value = $("fcls").value = $("fset").value = ""; $("fchg").checked = false; applyFilter(); };
+function undoOp(o) {
+  for (const [x, v] of o.chg) { try { syncKey(x.key, commit(x, v)); } catch (e) { console.warn(e); } }
+  for (const m of o.mod) { try { const l = ifc.GetLine(model, m.sid, false); l.HasProperties = l.HasProperties.filter(x => x.value !== m.pid); ifc.WriteLine(model, l); } catch (e) { console.warn(e); } }
+  for (const id of [...o.made].reverse()) { try { ifc.DeleteLine(model, id); } catch (e) { console.warn(e); } }
+  for (const r of o.newRows) r.deleted = true;
+}
+function edApplyNew() {
+  const S = $("edset").value.trim(), P = $("edprop").value.trim(), kind = $("edtype").value, V0 = $("edval").value, over = $("edmode").value === "over";
+  if (!S || !P) return setStatus("Pset und Eigenschaft angeben.", true);
+  let V = V0; if (kind !== "IFCLABEL") { V = Number(V0.replace(",", ".")); if (V0.trim() === "" || !isFinite(V) || (kind === "IFCINTEGER" && !Number.isInteger(V))) return setStatus("Für diesen Typ wird eine Zahl erwartet.", true); }
+  const pl = edPlanNew(S, P), o = { made: [], mod: [], newRows: [], chg: [] }; let nOver = 0, nSkip = 0, nAdd = 0, nNew = 0;
+  const base = new Map(); for (const r of view) if (!base.has(r.id)) base.set(r.id, { id: r.id, cls: r.cls, name: r.name, gid: r.gid });
+  const sidEls = new Map(); for (const r of rows) if (!r.deleted && pl.add.has(r.sid)) { const m = sidEls.get(r.sid) || sidEls.set(r.sid, new Map()).get(r.sid); if (!m.has(r.id)) m.set(r.id, { id: r.id, cls: r.cls, name: r.name, gid: r.gid }); }
+  const addRows = (b, pid, sid) => { pushRow({ ...b, set: S, prop: P, value: String(V), f: "NominalValue", ed: true, pid, tid: pid, sid }); const r = rows[rows.length - 1]; r.orig = ""; o.newRows.push(r); };
+  try {
+    for (const [sid, ids] of pl.add) {
+      const l = ifc.GetLine(model, sid, false); if (!Array.isArray(l.HasProperties)) { nSkip += ids.size; continue; }
+      const pid = mkProp(P, kind, V); o.made.push(pid); l.HasProperties.push(REF(pid)); ifc.WriteLine(model, l); o.mod.push({ sid, pid });
+      for (const b of (sidEls.get(sid) || new Map()).values()) addRows(b, pid, sid); nAdd += ids.size;
+    }
+    if (pl.none.length) {
+      const pid = mkProp(P, kind, V); o.made.push(pid); const ps = mkPset(S, [pid]); o.made.push(ps); o.made.push(mkRel(pl.none, ps));
+      for (const id of pl.none) addRows(base.get(id), pid, ps); nNew = pl.none.length;
+    }
+    const done = new Set();
+    for (const h of pl.has) {
+      if (done.has(h.key || h.i)) continue; done.add(h.key || h.i);
+      if (!over || !h.ed) { nSkip++; continue; }
+      try { const old = h.value; if (old === String(V)) { nSkip++; continue; } syncKey(h.key, commit(h, String(V))); o.chg.push([h, old]); nOver++; } catch (e) { console.warn(e); nSkip++; }
+    }
+  } catch (e) { console.error(e); undoOp(o); keepPage(); return setStatus("Nicht angewendet: " + e.message, true); }
+  if (![...$("fset").options].some(x => x.value === S)) $("fset").add(new Option(S));
+  pushUndo(`Neue Eigenschaft ${S} › ${P}`, () => undoOp(o)); keepPage();
+  setStatus(`Neue Eigenschaft ${S} › ${P}: ergänzt ${nAdd}, neues Pset ${nNew}, überschrieben ${nOver}, übersprungen ${nSkip} (im Modell, noch nicht exportiert).`);
+}
+function edApplyDel() {
+  const o = edDelList[+$("eddelsel").value]; if (!o) return setStatus("Nichts zu löschen.", true);
+  const pids = new Map(), hit = []; for (const r of rows) if (!r.deleted && r.pid && r.set === o.set && r.prop === o.prop && o.ids.has(r.id)) pids.set(r.pid, r.sid);
+  for (const r of rows) if (!r.deleted && pids.has(r.pid)) hit.push(r);
+  const rec = [], out = new Set(); for (const r of hit) if (!o.ids.has(r.id)) out.add(r.id); let empty = 0;
+  try {
+    for (const [pid, sid] of pids) {
+      const l = ifc.GetLine(model, sid, false), fld = l.HasProperties ? "HasProperties" : "Quantities", arr = l[fld], idx = arr.findIndex(x => x.value === pid); if (idx < 0) continue;
+      l[fld] = arr.filter(x => x.value !== pid); ifc.WriteLine(model, l); rec.push({ sid, pid, idx, fld }); if (!l[fld].length) empty++;
+    }
+  } catch (e) { console.error(e); undoDel(rec, []); keepPage(); return setStatus("Nicht gelöscht: " + e.message, true); }
+  for (const r of hit) r.deleted = true;
+  pushUndo(`Eigenschaft löschen ${o.set} › ${o.prop}`, () => undoDel(rec, hit)); keepPage(); edOpen("del");
+  setStatus(`Gelöscht: ${o.set} › ${o.prop} bei ${o.ids.size} Elementen${out.size ? ` (+${out.size} ausserhalb des Filters, gleiches Pset)` : ""}${empty ? ` · ⚠ ${empty} Pset(s) jetzt leer` : ""}.`);
+}
+function undoDel(rec, hit) {
+  for (const m of [...rec].reverse()) { const l = ifc.GetLine(model, m.sid, false), a = l[m.fld].slice(); a.splice(Math.min(m.idx, a.length), 0, REF(m.pid)); l[m.fld] = a; ifc.WriteLine(model, l); }
+  for (const r of hit) r.deleted = false;
+}
+$("edgo").onclick = () => edMode === "new" ? edApplyNew() : edMode === "del" ? edApplyDel() : 0;
+function applyEdit(inp) {
+  const r = rows[+inp.closest("tr").dataset.i], old = r.value, typed = inp.value;
+  if (typed === old) return;
+  let nv;
+  try { nv = commit(r, typed); }
+  catch (e) {
+    console.error(e); inp.classList.add("bad"); inp.value = old; setTimeout(() => inp.classList.remove("bad"), 3000);
+    setStatus(`Nicht geändert: #${r.id} ${r.cls} › ${r.prop}: ${e.message}`, true); return;
+  }
+  inp.value = nv;
+  const sync = (k, v) => { for (const x of byKey.get(k)) {   // geteilte Eigenschaften synchron halten
+    x.value = v;
+    const tr = $("tb").querySelector(`tr[data-i="${x.i}"]`);
+    if (tr) { tr.classList.toggle("changed", x.value !== x.orig); const i2 = tr.querySelector("input"); if (i2) i2.value = v; }
+  } };
+  sync(r.key, nv);
+  const ch = [[r, old]];
+  let extra = "";
+  if ($("fall").checked) {
+    const done = new Set([r.key]); let n = 0, fail = 0;
+    for (const x of view) {
+      if (x.deleted || !x.ed || x.set !== r.set || x.prop !== r.prop || done.has(x.key)) continue;
+      done.add(x.key); if (x.value === nv) continue;
+      try { const ov = x.value; sync(x.key, commit(x, typed)); ch.push([x, ov]); n++; } catch (e) { console.warn("[Alle] #" + x.id, e); fail++; }
+    }
+    extra = ` · weitere ${n} Zeile(n) überschrieben${fail ? `, ${fail} fehlgeschlagen` : ""}`;
+  }
+  updateInfo();
+  pushUndo(`Wert „${r.prop}“ (${ch.length})`, () => { for (const [x, v] of ch) { try { syncKey(x.key, commit(x, v)); } catch (e) { console.warn(e); } } updateInfo(); });
+  setStatus(`Geändert: #${r.id} ${r.cls} · ${r.set} › ${r.prop}: „${old}“ → „${nv}“ ${patches.has(r.key) ? "(web-ifc kann diese Zeile nicht schreiben: wird beim Export direkt in die Datei geschrieben)" : "(im Modell, noch nicht exportiert)"}${extra}`);
+}
+$("tb").addEventListener("change", e => {
+  const se = e.target.closest("select");
+  if (se) { const row = rows[+se.closest("tr").dataset.i]; if (row && row.sp && +se.value >= 0) assignSpatial(row, +se.value); return; }
+  const inp = e.target.closest("input"); if (inp) applyEdit(inp);
+});
+
+/* ---------- Export ---------- */
+function download(data, name, type) {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([data], { type })); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+}
+$("save").onclick = () => {
+  for (const inp of $("tb").querySelectorAll("input")) applyEdit(inp);   // getippt, aber noch nicht mit Enter/Tab bestätigt
+  let data = ifc.SaveModel(model);
+  const name = fileName.replace(/\.ifc$/i, "") + "_edited.ifc";
+  if (patches.size) {
+    try { data = patchStep(data, [...patches.values()]); }
+    catch (e) { console.error(e); return setStatus("Export-Korrektur fehlgeschlagen: " + e.message, true); }
+  }
+  let gcNote = ""; try { const n0 = data.length; data = gcStep(data); gcNote = ` · aufgeräumt −${((n0 - data.length) / 1048576).toFixed(1)} MB`; } catch (e) { console.warn("[Aufräumen]", e); gcNote = " · Aufräumen fehlgeschlagen (Export ohne Aufräumen)"; }
+  const keys = new Map(); for (const r of rows) if (!r.deleted && r.ed && r.value !== r.orig && !keys.has(r.key)) keys.set(r.key, r);
+  let msg = `Exportiert: ${name} (${(data.length / 1048576).toFixed(1)} MB)${gcNote}`, bad = 0;
+  if (keys.size && data.length < 200e6) {          // Gegenprobe: exportierte Datei neu einlesen
+    let m2;
+    try { m2 = ifc.OpenModel(data); for (const r of keys.values()) { const c = ifc.GetLine(m2, r.tid, false)[r.f]; if (!c || String(c.value) !== r.value) bad++; } }
+    catch (e) { console.warn(e); bad = -1; }
+    finally { if (m2 !== undefined) ifc.CloseModel(m2); }
+    msg += bad === 0 ? ` · ${keys.size} Eigenschaftsänderung(en) in der Datei bestätigt ✓` : bad > 0 ? ` · ⚠ ${bad} Änderung(en) in der Datei nicht gefunden` : " · Gegenprobe nicht möglich";
+  } else if (!keys.size) msg += " · keine Eigenschaftsänderungen, Datei entspricht inhaltlich dem Original";
+  if (patches.size) msg += ` · ${patches.size} davon direkt im Dateitext korrigiert`;
+  if (moves) msg += ` · ${moves} räumliche Änderung(en)`;
+  download(data, name, "application/octet-stream");
+  setStatus(msg, bad !== 0 && keys.size > 0);
+};
+
+/* ---------- Mehrere IFC zusammenführen ---------- */
+const b2s = d => { let t = ""; for (let i = 0; i < d.length; i += 8192) t += String.fromCharCode.apply(null, d.subarray(i, i + 8192)); return t; };
+const s2b = t => { const o = new Uint8Array(t.length); for (let i = 0; i < t.length; i++) o[i] = t.charCodeAt(i) & 255; return o; };
+function stepSplit(body) {
+  const out = []; let st = 0, str = false;
+  for (let i = 0; i < body.length; i++) {
+    const c = body.charCodeAt(i);
+    if (c === 39) str = !str;
+    else if (c === 59 && !str) { const t = body.slice(st, i + 1).trim(); st = i + 1; const m = /^#(\d+)\s*=\s*/.exec(t); if (m) out.push({ id: +m[1], body: t.slice(m[0].length, -1) }); }
+  }
+  return out;
+}
+function stepArgs(b) {
+  const a = []; let d = 0, str = false, st = b.indexOf("(") + 1;
+  for (let i = st; i < b.length; i++) {
+    const c = b[i];
+    if (str) { if (c === "'") { if (b[i + 1] === "'") i++; else str = false; } continue; }
+    if (c === "'") str = true; else if (c === "(") d++;
+    else if (c === ")") { if (d === 0) { a.push(b.slice(st, i)); break; } d--; }
+    else if (c === "," && d === 0) { a.push(b.slice(st, i)); st = i + 1; }
+  }
+  return a;
+}
+const stepName = s => { s = (s || "").trim(); if (s[0] !== "'") return ""; return s.slice(1, -1).replace(/\\X2\\([0-9A-Fa-f]+)\\X0\\/g, (m, h) => h.match(/.{4}/g).map(x => String.fromCharCode(parseInt(x, 16))).join("")).replace(/\\X\\([0-9A-Fa-f]{2})/g, (m, h) => String.fromCharCode(parseInt(h, 16))).replace(/''/g, "'").trim(); };
+const stepType = b => { const m = /^([A-Za-z0-9_]+)\s*\(/.exec(b); return m ? m[1].toUpperCase() : null; };
+function mergeStep(A, B) {
+  const sch = t => (/FILE_SCHEMA\s*\(\s*\(\s*'([^']+)'/i.exec(t) || [])[1] || "";
+  if (sch(A).toUpperCase() !== sch(B).toUpperCase()) throw new Error(`Schema verschieden (${sch(A)} / ${sch(B)})`);
+  const aa = A.indexOf("DATA;") + 5, az = A.lastIndexOf("ENDSEC;"), ba = B.indexOf("DATA;") + 5, bz = B.lastIndexOf("ENDSEC;");
+  const ea = stepSplit(A.slice(aa, az)), eb = stepSplit(B.slice(ba, bz));
+  let off = 0; for (const e of ea) if (e.id > off) off = e.id;
+  const SP = new Set(["IFCSITE", "IFCBUILDING", "IFCBUILDINGSTOREY"]);
+  const info = es => {
+    const o = { type: new Map(), name: new Map(), kids: new Map(), proj: null };
+    for (const e of es) {
+      const t = stepType(e.body); if (!t) continue;
+      if (t === "IFCPROJECT") { if (o.proj === null) o.proj = e.id; }
+      else if (SP.has(t)) { o.type.set(e.id, t); o.name.set(e.id, stepName(stepArgs(e.body)[2])); }
+      else if (t === "IFCRELAGGREGATES") { const a = stepArgs(e.body), p = +(/#(\d+)/.exec(a[4]) || [])[1]; for (const m of (a[5] || "").matchAll(/#(\d+)/g)) push2(o.kids, p, +m[1]); }
+    }
+    return o;
+  };
+  const IA = info(ea), IB = info(eb);
+  if (IA.proj === null || IB.proj === null) throw new Error("IfcProject fehlt");
+  const map = new Map([[IB.proj, IA.proj]]); let merged = 0, added = 0;
+  const walk = (pb, pa) => {
+    for (const cb of IB.kids.get(pb) || []) {
+      const t = IB.type.get(cb); if (!t) continue;
+      const ca = (IA.kids.get(pa) || []).find(c => IA.type.get(c) === t && IA.name.get(c) === IB.name.get(cb));
+      if (ca !== undefined) { map.set(cb, ca); merged++; walk(cb, ca); } else added++;
+    }
+  };
+  walk(IB.proj, IA.proj);
+  const f = n => map.has(n) ? map.get(n) : n + off, rx = /('(?:[^']|'')*')|#(\d+)/g, parts = [];
+  for (const e of eb) {
+    if (map.has(e.id)) continue;
+    let b = e.body;
+    if (stepType(b) === "IFCRELAGGREGATES") {
+      const x = stepArgs(b), k = [...(x[5] || "").matchAll(/#(\d+)/g)].map(m => +m[1]).filter(n => !map.has(n));
+      if (!k.length) continue;
+      x[5] = "(" + k.map(n => "#" + n).join(",") + ")"; b = b.slice(0, b.indexOf("(") + 1) + x.join(",") + ")";
+    }
+    parts.push("#" + (e.id + off) + "=" + b.replace(rx, (m, q, n) => q || "#" + f(+n)) + ";");
+  }
+  const lu = t => (/IFCSIUNIT\s*\(\s*\*\s*,\s*\.LENGTHUNIT\.\s*,\s*(\$|\.\w+\.)\s*,\s*\.(\w+)\./i.exec(t) || []).slice(1).join("");
+  const warn = lu(A) !== lu(B) ? ` · ⚠ Längeneinheit verschieden (${lu(A) || "?"} / ${lu(B) || "?"}), Geometrie nicht umgerechnet` : "";
+  return { text: A.slice(0, az) + parts.join("\n") + "\n" + A.slice(az), msg: `${merged} Struktur(en) zusammengeführt (gleicher Name), ${added} neu angehängt${warn}` };
+}
+async function mergeFile(file) {
+  await ready;
+  setStatus("Führe zusammen: " + file.name + " …"); await tick();
+  for (const inp of $("tb").querySelectorAll("input")) applyEdit(inp);
+  let a = ifc.SaveModel(model);
+  if (patches.size) a = patchStep(a, [...patches.values()]);
+  const r = mergeStep(b2s(a), b2s(new Uint8Array(await file.arrayBuffer())));
+  fileName = fileName.replace(/(_merge)?\.ifc$/i, "_merge.ifc");
+  await load({ name: fileName }, s2b(r.text));
+  setStatus(`${file.name}: ${r.msg}`, r.msg.includes("⚠"));
+}
+async function loadMany(files, add) {
+  const l = [...files].filter(f => /\.ifc$/i.test(f.name)); if (!l.length) return;
+  let i = 0;
+  if (!add || model === null) { await load(l[0]); i = 1; }
+  for (; i < l.length; i++) {
+    if (model === null) return;
+    try { await mergeFile(l[i]); } catch (e) { console.error(e); return setStatus("Zusammenführen fehlgeschlagen: " + l[i].name + " – " + e.message, true); }
+  }
+}
+/* ---------- UI ---------- */
+$("open").onclick = () => $("file").click();
+$("file").onchange = e => { loadMany(e.target.files, false); e.target.value = ""; };
+let t; for (const id of ["q", "fname", "fprop", "fval"]) $(id).oninput = () => { clearTimeout(t); t = setTimeout(applyFilter, 200); };
+for (const id of ["fcls", "fset", "fchg"]) $(id).onchange = applyFilter;
+$("prev").onclick = () => { page--; render(); $("wrap").scrollTop = 0; };
+$("next").onclick = () => { page++; render(); $("wrap").scrollTop = 0; };
+addEventListener("dragover", e => { e.preventDefault(); $("drop").classList.add("over"); });
+addEventListener("dragleave", () => $("drop").classList.remove("over"));
+addEventListener("drop", e => { e.preventDefault(); $("drop").classList.remove("over"); loadMany(e.dataTransfer.files, model !== null); });
+
+/* ---------- Tab: Räumliche Struktur ---------- */
+const orphan = { id: -1, cls: "", name: "Nicht zugeordnet", gid: "", children: [], elements: [], virtual: true };
+let zr = new Map(), analyzed = false, ranges = null, ev = null, scale = 1, scaleFor = null;
+const slabCache = new Map(), collapsed = new Set();
+const over = new Map();   // manuelle Korrekturen je Geschoss: {z0, z1} in Metern
+const bbCache = new Map(), xyCache = new Map(), geoRes = new Map(), candRes = new Map(), geoMan = new Map(); // id -> [x,y] / id -> {sn,si,sd,qn,qk}
+const SRC = { P: "Platzierung", E: "Elevation-Attribut", EB: "Elevation + Gebäude-Platzierung" };
+const fq = v => v == null ? "–" : f2(v);
+const cname = c => c.replace(/^IFC/i, "Ifc");
+const f2 = v => isFinite(v) ? v.toLocaleString("de", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : "–";
+const tolM = () => Math.max(0, parseFloat($("tol").value) || 0);
+const nm = id => { const n = ctx.nodes.get(id); return n ? (n.name || "(ohne Namen)") : "?"; };
+const elInfo = id => {
+  let i = infoCache.get(id);
+  if (!i) { const l = ifc.GetLine(model, id, false); i = { cls: cname(ifc.GetNameFromTypeCode(l.type)), name: val(l.Name), gid: val(l.GlobalId) }; infoCache.set(id, i); }
+  return i;
+};
+const curNode = () => curId === -1 ? orphan : ctx && ctx.nodes.get(curId);
+
+function showTab(t) {
+  tab = t;
+  for (const b of document.querySelectorAll("#tabs button")) b.setAttribute("aria-selected", b.dataset.tab === t);
+  for (const id of ["tools", "wrap", "pager"]) $(id).hidden = t !== "props";
+  $("spatial").hidden = t !== "spatial";
+  $("geosec").hidden = t !== "geo";
+  if (t === "geo") { gView = null; gRefresh(); }
+  if (t === "spatial") { infoCache.clear(); refreshSpatial(); } else { view = view.filter(r => !r.deleted); render(); }
+}
+
+/* Geo-Struktur: XY-Graph */
+let gView = null, gPts = [], gKeys = [], gCol = new Map(), gSel = new Set(), gPoly = [], gClosed = false, gDrawing = false, gTarget = null;
+const GCLS = { site: "IFCSITE", building: "IFCBUILDING", storey: "IFCBUILDINGSTOREY" }, GLAB = { site: "Site", building: "Building", storey: "Storey" };
+const gElNode = () => { const m = new Map(); for (const n of ctx.nodes.values()) for (const e of n.elements) m.set(e, n); return m; };
+const gAnc = (id, map) => { const r = { site: "–", building: "–", storey: "–" }; let n = map.get(id);
+  while (n) { const c = n.cls.toUpperCase(); if (c === "IFCSITE") r.site = n.name || "(ohne Namen)"; else if (c === "IFCBUILDING") r.building = n.name || "(ohne Namen)"; else if (c === "IFCBUILDINGSTOREY") r.storey = n.name || "(ohne Namen)"; n = n.parent != null ? ctx.nodes.get(n.parent) : null; }
+  return r; };
+function gRefresh() {
+  if (!ctx || model === null || $("geosec").hidden) return;
+  const map = gElNode(), useBB = $("usebb").checked, md = $("gmode").value, vs = view.length ? new Set(viewIds()) : null; gPts = [];
+  for (const [id, xy0] of xyCache) {
+    const bb = bbCache.get(id), xy = useBB && bb ? bb : xy0;
+    if (!xy || !isFinite(xy[0]) || !isFinite(xy[1])) continue;
+    const a = gAnc(id, map); gPts.push({ id, x: xy[0], y: xy[1], k: a[md], a, f: !vs || vs.has(id) });
+  }
+  for (const id of [...gSel]) if (!gPts.some(p => p.id === id)) gSel.delete(id);
+  gKeys = [...new Set(gPts.filter(p => p.f).map(p => p.k))].sort((a, b) => a.localeCompare(b, "de", { numeric: true }));
+  const cnt = new Map(); gCol = new Map();
+  gKeys.forEach((k, i) => gCol.set(k, k === "–" ? "#888" : `hsl(${(i * 137.5) % 360},65%,50%)`));
+  for (const p of gPts) if (p.f) cnt.set(p.k, (cnt.get(p.k) || 0) + 1);
+  $("glg").innerHTML = gKeys.map((k, i) => `<div class="${gTarget && gTarget.mode === md && gTarget.key === k ? "gon" : ""}"><i style="background:${gCol.get(k)}"></i><span>${esc(k)} (${cnt.get(k)})</span>${k === "–" ? "" : `<button data-i="${i}" title="Als Ziel markieren">🎯</button>`}</div>`).join("") + (gPts.some(p => !p.f) ? `<div><i style="background:#999"></i><span>Gefiltert (grau) (${gPts.filter(p => !p.f).length})</span></div>` : "");
+  $("gtgt").textContent = gTarget ? `Ziel: ${GLAB[gTarget.mode]} «${gTarget.key}»` : "Ziel: – (🎯 in der Legende wählen)";
+  gDraw();
+}
+function gDraw() {
+  const cv = $("gcv"); if (!ctx || model === null || $("geosec").hidden) return;
+  const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight;
+  cv.width = W * dpr; cv.height = H * dpr;
+  const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const cs = getComputedStyle(document.documentElement), ink = cs.getPropertyValue("--ink"), mut = cs.getPropertyValue("--muted"), line = cs.getPropertyValue("--line"), acc = cs.getPropertyValue("--accent");
+  $("gcnt").textContent = gPts.length ? `${gPts.length.toLocaleString("de")} Punkte${gSel.size ? ` · ${gSel.size.toLocaleString("de")} gewählt` : ""}${streetGeoms.size ? ` · ${streetGeoms.size} Strassen` : ""}${quartierGeoms.size ? ` · ${quartierGeoms.size} Quartiere` : ""}` : "Keine Punkte: zuerst «XY der Elemente», dann «Geo analysieren».";
+  if (!gPts.length) return;
+  const M = 40;
+  if (!gView) {
+    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+    for (const p of gPts) { x0 = Math.min(x0, p.x); x1 = Math.max(x1, p.x); y0 = Math.min(y0, p.y); y1 = Math.max(y1, p.y); }
+    gView = { s: Math.min((W - 2 * M) / Math.max(x1 - x0, 1), (H - 2 * M) / Math.max(y1 - y0, 1)), cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 };
+  }
+  const v = gView, X = x => W / 2 + (x - v.cx) * v.s, Y = y => H / 2 - (y - v.cy) * v.s;
+  const step = (() => { const r = 80 / v.s, p = 10 ** Math.floor(Math.log10(r)), f = r / p; return (f < 2 ? 1 : f < 5 ? 2 : 5) * p; })();
+  g.font = "11px system-ui"; g.lineWidth = 1; g.strokeStyle = line; g.fillStyle = mut;
+  const xa = v.cx - W / 2 / v.s, xb = v.cx + W / 2 / v.s, ya = v.cy - H / 2 / v.s, yb = v.cy + H / 2 / v.s;
+  g.textAlign = "center"; for (let x = Math.ceil(xa / step) * step; x <= xb; x += step) { g.beginPath(); g.moveTo(X(x), 0); g.lineTo(X(x), H); g.stroke(); g.fillText(x.toLocaleString("de", { maximumFractionDigits: 2 }), X(x), H - 4); }
+  g.textAlign = "left"; for (let y = Math.ceil(ya / step) * step; y <= yb; y += step) { g.beginPath(); g.moveTo(0, Y(y)); g.lineTo(W, Y(y)); g.stroke(); g.fillText(y.toLocaleString("de", { maximumFractionDigits: 2 }), 4, Y(y) - 3); }
+  const md = $("gmode").value;
+  if (quartierGeoms.size) {
+    g.font = "bold 16px system-ui"; g.textAlign = "center";
+    for (const [key, q] of quartierGeoms) {
+      const polys = rings(q.geom); g.globalAlpha = .12; g.fillStyle = "#4b83b8"; g.strokeStyle = "#3974aa"; g.lineWidth = 2;
+      for (const poly of polys) {
+        g.beginPath();
+        for (const ring of poly) { if (!ring.length) continue; g.moveTo(X(ring[0][0]), Y(ring[0][1])); for (let i = 1; i < ring.length; i++) g.lineTo(X(ring[i][0]), Y(ring[i][1])); g.closePath(); }
+        g.fill("evenodd"); g.globalAlpha = .75; g.stroke(); g.globalAlpha = .12;
+      }
+      let sx = 0, sy = 0, n = 0;
+      for (const poly of polys) for (const ring of poly.slice(0, 1)) for (const p of ring) { sx += p[0]; sy += p[1]; n++; }
+      if (n) { const tx = X(sx / n), ty = Y(sy / n), label = key; g.globalAlpha = .9; g.font = "bold 16px system-ui"; const tw = g.measureText(label).width; g.fillStyle = "#fff"; g.fillRect(tx - tw / 2 - 5, ty - 12, tw + 10, 20); g.fillStyle = "#17456c"; g.fillText(label, tx, ty + 3); }
+    }
+    g.globalAlpha = 1;
+  }
+  if (streetGeoms.size) {
+    const ptsByStreet = new Map();
+    for (const p of gPts) {
+      if (!p.f) continue;
+      const g0 = geoRes.get(p.id); if (!g0 || g0.sn === "–") continue;
+      const sk = g0.sn + "|" + g0.si;
+      (ptsByStreet.get(sk) || ptsByStreet.set(sk, []).get(sk)).push(p);
+    }
+    const drawKeys = streetGeoms.size <= 120 ? [...streetGeoms.keys()] : [...gStreetWin];
+    g.lineWidth = 6; g.font = "20px system-ui"; g.textAlign = "center";
+    for (const k of drawKeys) {
+      const sg = streetGeoms.get(k); if (!sg) continue;
+      const pts = ptsByStreet.get(k), isWin = gStreetWin.has(k);
+      const bName = `${sg.si} : ${sg.sn}`;
+      let col = streetCol(k);
+      if (md === "building") {
+        if (gCol.has(bName)) col = gCol.get(bName);
+        else if (pts && pts.length) {
+          const cnt = new Map();
+          for (const p of pts) cnt.set(p.k, (cnt.get(p.k) || 0) + 1);
+          let bestK = null, bestN = 0;
+          for (const [bk, n] of cnt) if (n > bestN) { bestN = n; bestK = bk; }
+          if (bestK && gCol.has(bestK)) col = gCol.get(bestK);
+        }
+      }
+      g.strokeStyle = col; g.globalAlpha = isWin ? .85 : .4;
+      for (const ln of sg.lns) {
+        if (ln.length < 2) continue;
+        g.beginPath();
+        for (let i = 0; i < ln.length; i++) { const px = X(ln[i][0]), py = Y(ln[i][1]); i ? g.lineTo(px, py) : g.moveTo(px, py); }
+        g.stroke();
+      }
+      let lx, ly;
+      if (pts && pts.length) {
+        const mx = pts.reduce((s, p) => s + p.x, 0) / pts.length, my = pts.reduce((s, p) => s + p.y, 0) / pts.length;
+        let best = Infinity, bx = mx, by = my;
+        for (const ln of sg.lns) for (let i = 0; i < ln.length - 1; i++) {
+          const a = ln[i], b = ln[i + 1], dx = b[0] - a[0], dy = b[1] - a[1], l2 = dx * dx + dy * dy;
+          let t = l2 ? ((mx - a[0]) * dx + (my - a[1]) * dy) / l2 : 0; t = Math.max(0, Math.min(1, t));
+          const px = a[0] + t * dx, py = a[1] + t * dy, d = Math.hypot(mx - px, my - py);
+          if (d < best) { best = d; bx = px; by = py; }
+        }
+        lx = bx; ly = by;
+      } else {
+        let sx = 0, sy = 0, n = 0;
+        for (const ln of sg.lns) for (const p of ln) { sx += p[0]; sy += p[1]; n++; }
+        if (!n) continue; lx = sx / n; ly = sy / n;
+      }
+      const lab = (sg.si && sg.si !== "?") ? `${sg.si} : ${sg.sn}` : sg.sn;
+      const tx = X(lx), ty = Y(ly) - 6;
+      const tw = g.measureText(lab).width, pad = 4, th = 22;
+      g.globalAlpha = 1;
+      g.fillStyle = "#fff";
+      g.fillRect(tx - tw / 2 - pad, ty - th + 4, tw + pad * 2, th);
+      g.fillStyle = "#000";
+      g.fillText(lab, tx, ty);
+    }
+    g.globalAlpha = 1;
+  }
+  for (const p of gPts) { p.px = X(p.x); p.py = Y(p.y); }
+  for (const f of [false, true]) for (const p of gPts) if (p.f === f) {
+    g.fillStyle = f ? gCol.get(p.k) : "#999"; g.globalAlpha = f ? .8 : .35; g.beginPath(); g.arc(p.px, p.py, 3.5, 0, 7); g.fill();
+  }
+  g.globalAlpha = 1; g.strokeStyle = ink; g.lineWidth = 2;
+  for (const p of gPts) if (gSel.has(p.id)) { g.beginPath(); g.arc(p.px, p.py, 6, 0, 7); g.stroke(); }
+  if (gPoly.length) {
+    g.strokeStyle = acc; g.fillStyle = acc; g.lineWidth = 2; g.beginPath();
+    gPoly.forEach((q, i) => i ? g.lineTo(X(q[0]), Y(q[1])) : g.moveTo(X(q[0]), Y(q[1])));
+    if (gClosed) { g.closePath(); g.globalAlpha = .12; g.fill(); g.globalAlpha = 1; }
+    g.stroke(); for (const q of gPoly) { g.beginPath(); g.arc(X(q[0]), Y(q[1]), 3, 0, 7); g.fill(); }
+  }
+  g.fillStyle = ink; g.textAlign = "right"; g.fillText("X / Y [m]", W - 6, 14);
+}
+{
+  const cv = $("gcv"); let drag = null;
+  const world = e => { const r = cv.getBoundingClientRect(); return [gView.cx + (e.clientX - r.left - r.width / 2) / gView.s, gView.cy - (e.clientY - r.top - r.height / 2) / gView.s]; };
+  const polyMode = on => { gDrawing = on; $("gpoly").classList.toggle("on", on); cv.style.cursor = on ? "crosshair" : "grab"; };
+  cv.onpointerdown = e => { drag = { x: e.clientX, y: e.clientY, moved: false }; cv.setPointerCapture(e.pointerId); };
+  cv.onpointerup = e => {
+    if (drag && !drag.moved && gDrawing && gView) { if (gClosed) { gPoly = []; gClosed = false; } gPoly.push(world(e)); gDraw(); }
+    drag = null;
+  };
+  cv.ondblclick = () => {
+    if (!gDrawing || gPoly.length < 3) return;
+    gPoly.pop(); if (gPoly.length < 3) return;
+    gClosed = true; polyMode(false);
+    gSel = new Set(gPts.filter(p => p.f && inRing(p.x, p.y, gPoly)).map(p => p.id)); gDraw();
+  };
+  cv.onpointermove = e => {
+    if (drag && gView) {
+      if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 4) return;
+      drag.moved = true; cv.style.cursor = "grabbing";
+      gView.cx -= (e.clientX - drag.x) / gView.s; gView.cy += (e.clientY - drag.y) / gView.s; drag.x = e.clientX; drag.y = e.clientY; gDraw(); return;
+    }
+    cv.style.cursor = gDrawing ? "crosshair" : "grab";
+    const r = cv.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+    const p = gPts.find(q => (q.px - mx) ** 2 + (q.py - my) ** 2 < 36);
+    cv.title = p ? `#${p.id} ${elInfo(p.id).name}\nSite: ${p.a.site}\nBuilding: ${p.a.building}\nStorey: ${p.a.storey}\nX ${f2(p.x)} · Y ${f2(p.y)}` : "";
+  };
+  cv.onwheel = e => { if (!gView) return; e.preventDefault(); const r = cv.getBoundingClientRect(), f = e.deltaY < 0 ? 1.2 : 1 / 1.2, W = r.width, H = r.height, mx = e.clientX - r.left, my = e.clientY - r.top;
+    const wx = gView.cx + (mx - W / 2) / gView.s, wy = gView.cy - (my - H / 2) / gView.s; gView.s *= f; gView.cx = wx - (mx - W / 2) / gView.s; gView.cy = wy + (my - H / 2) / gView.s; gDraw(); };
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && tab === "geo" && gDrawing) { polyMode(false); gPoly = []; gClosed = false; gDraw(); } });
+  $("gshift").onclick = () => {
+    if (!ctx || model === null) return setStatus("Kein Modell geladen.", true);
+    const v = k => parseFloat($(k).value) || 0, d = ["x", "y", "z"].map(a => v("g" + a + "1") - v("g" + a + "0"));
+    if (!d.some(v => v)) return setStatus("Offset ist 0.", true);
+    let ok = false;
+    doMove(() => { const n = shiftModel(ifc, WebIFC, model, d.map(v => v / scale)); ok = n > 0; return n; }, `Modell um X ${d[0]} / Y ${d[1]} / Z ${d[2]} m verschoben.`);
+    if (!ok) return;
+    for (const c of [xyCache, bbCache]) for (const [id, v] of c) if (v) c.set(id, [v[0] + d[0], v[1] + d[1], ...v.slice(2)]);
+    geoRes.clear(); candRes.clear(); geoMan.clear(); geoCache.clear(); geoLoadCache.clear(); streetGeoms.clear(); quartierGeoms.clear(); gStreetWin = new Set(); zr = new Map(); slabCache.clear(); analyzed = false; ranges = null; ev = null;
+    for (const a of "xyz") $("g" + a + "0").value = $("g" + a + "1").value = 0; gView = null; gRefresh();
+  };
+  $("gmode").onchange = () => { gRefresh(); };
+  $("gref").onclick = () => {
+    if (!ctx || model === null) return;
+    geoParams();
+    const useBB = $("usebb").checked, points = gPts.map(p => p.id);
+    if (!points.length) return setStatus("Keine Graph-Punkte vorhanden: zuerst «XY der Elemente» ausführen.", true);
+    if (!streetGeoms.size || !quartierGeoms.size) return setStatus("Keine GIS-Geometrien geladen: zuerst «Geo analysieren» ausführen.", true);
+    $("gref").disabled = true;
+    try {
+      candRes.clear(); geoRes.clear(); geoCache.clear();
+      for (const id of points) {
+        const xy = useBB && bbCache.get(id) ? bbCache.get(id) : xyCache.get(id);
+        if (xy && isFinite(xy[0]) && isFinite(xy[1])) candRes.set(id, geoFor(xy[0], xy[1]));
+      }
+      const n = resolveGeo();
+      structFromGeo([...geoRes.keys()]);
+      setStatus(`Zuweisung aktualisiert: ${candRes.size} Graph-Punkte lokal neu berechnet, ${n} Strassen zugeordnet. Radius ${GEO_R} m, Mindestanteil ${(GEO_MIN * 100).toLocaleString("de")} %. Keine GIS-Daten geladen.`);
+      gRefresh();
+    } catch (e) { console.error(e); setStatus("Fehler bei lokaler Zuweisung: " + e.message, true); }
+    $("gref").disabled = false;
+  };
+  $("gfit").onclick = () => { gView = null; gDraw(); };
+  $("gpoly").onclick = () => { if (gDrawing) return polyMode(false); gPoly = []; gClosed = false; gSel = new Set(); polyMode(true); gDraw(); setStatus("Polygon: Klicks setzen Eckpunkte, Doppelklick schliesst, Esc bricht ab."); };
+  $("gclr").onclick = () => { gSel = new Set(); gPoly = []; gClosed = false; polyMode(false); gDraw(); };
+  $("usebb").onchange = () => { if ($("usebb").checked && [...xyCache.keys()].some(id => !bbCache.has(id))) xyAll(); else { gView = null; gRefresh(); } };
+  $("glg").onclick = e => { const b = e.target.closest("button[data-i]"); if (!b) return; gTarget = { mode: $("gmode").value, key: gKeys[+b.dataset.i] }; gRefresh(); };
+  $("gass").onclick = () => {
+    if (!gTarget) return setStatus("Zuerst in der Legende mit 🎯 ein Ziel markieren.", true);
+    if (!gSel.size) return setStatus("Zuerst mit «Polygon wählen» Punkte auswählen.", true);
+    const cls = GCLS[gTarget.mode], cands = [...ctx.nodes.values()].filter(n => n.cls.toUpperCase() === cls && (n.name || "(ohne Namen)") === gTarget.key);
+    if (!cands.length) return setStatus("Ziel-Struktur nicht mehr vorhanden: Graph aktualisieren.", true);
+    const map = gElNode(), groups = new Map();
+    for (const id of gSel) {
+      let t = cands[0];
+      if (cands.length > 1) {   // gleicher Name mehrfach: Kandidat mit den meisten gemeinsamen Vorfahren des Elements
+        const chain = new Set(); for (let n = map.get(id); n; n = n.parent != null ? ctx.nodes.get(n.parent) : null) chain.add(n.id);
+        let best = -1;
+        for (const c of cands) { let sc = 0; for (let n = c; n; n = n.parent != null ? ctx.nodes.get(n.parent) : null) if (chain.has(n.id)) sc++; if (sc > best) { best = sc; t = c; } }
+      }
+      (groups.get(t.id) || groups.set(t.id, []).get(t.id)).push(id);
+    }
+    const n0 = gSel.size, man = new Map();
+    for (const [tid, ids] of groups) {   // manuelle Zuweisung gilt auch für «Aktualisieren»: Site/Building-Namen des Ziels übernehmen
+      const o = {};
+      for (let n = ctx.nodes.get(tid); n; n = n.parent != null ? ctx.nodes.get(n.parent) : null) {
+        const c = n.cls.toUpperCase(), i = (n.name || "").indexOf(" : "); if (i < 0) continue;
+        const a = n.name.slice(0, i), b = n.name.slice(i + 3);
+        if (c === "IFCSITE") { o.qk = a; o.qn = b; } else if (c === "IFCBUILDING") { o.si = a; o.sn = b; }
+      }
+      for (const id of ids) man.set(id, o);
+    }
+    doMove(() => { let n = 0; for (const [t, ids] of groups) n += moveElements(ifc, WebIFC, model, ctx, ids, t); return n; },
+      `${n0} Element(e) nach ${GLAB[gTarget.mode]} «${gTarget.key}» verschoben (Platzierung unverändert).`);
+    for (const [id, o] of man) { geoMan.set(id, o); geoRes.set(id, { ...(geoRes.get(id) || { sn: "–", si: "–", sd: null, qn: "–", qk: "–" }), ...o }); }
+    gSel = new Set(); gPoly = []; gClosed = false; gRefresh();
+  };
+  window.addEventListener("resize", gDraw);
+}
+function evaluate() {
+  ranges = storeyRanges(ifc, model, ctx, zr, scale, { source: $("bsrc").value, over, tol: tolM(), slab: $("slab").checked, cache: slabCache });
+  ev = analyzed ? analyze(ifc, model, ctx, zr, ranges, tolM(), orphan) : null;
+}
+function refreshSpatial() {
+  try {
+    ctx = readSpatial(ifc, WebIFC, model);
+    if (scaleFor !== model) { scale = lengthScale(ifc, WebIFC, model); scaleFor = model; }
+    orphan.elements = ctx.orphans; syncNodeRows(); refreshSpatialRows(); refreshClassFilter();
+    if (curId !== null && !curNode()) curId = null;
+    evaluate(); renderTree(); renderElements();
+  } catch (e) { console.error(e); setStatus("Fehler beim Lesen der Struktur: " + e.message, true); }
+}
+function counts(n) {
+  let bad = 0, warn = 0;
+  if (ev) for (const id of n.elements) { const s = (ev.get(id) || {}).state; if (s === "bad") bad++; else if (s === "warn") warn++; }
+  return { bad, warn };
+}
+const total = n => n.elements.length + n.children.reduce((a, c) => a + total(c), 0);
+const CHILD = { IFCPROJECT: ["IFCSITE", 12, "Site"], IFCSITE: ["IFCBUILDING", 10, "Building"], IFCBUILDING: ["IFCBUILDINGSTOREY", 8, "Geschoss"] };
+function askNew(title, def, chk) {
+  return new Promise(res => {
+    const d = $("dlg"); $("dlgt").textContent = title; $("dlgn").value = def;
+    $("dlgl").hidden = !chk; $("dlgl").querySelector("span").textContent = chk || ""; $("dlgc").checked = false;
+    const end = ok => { d.close(); res(ok && $("dlgn").value.trim() ? { name: $("dlgn").value.trim(), all: $("dlgc").checked } : null); };
+    $("dlgo").onclick = () => end(true); $("dlgx").onclick = () => end(false); d.oncancel = () => res(null);
+    $("dlgn").onkeydown = e => { if (e.key === "Enter") end(true); };
+    d.showModal(); $("dlgn").select();
+  });
+}
+async function addChild(pid) {
+  const p = ctx.nodes.get(pid), c = p && CHILD[p.cls.toUpperCase()]; if (!c) return;
+  const pc = p.cls.toUpperCase(), res = await askNew(`Name der neuen ${c[2]} unter «${p.name || "Knoten"}»:`, `Neue ${c[2]}`, pc === "IFCPROJECT" ? null : `auf alle ${pc === "IFCSITE" ? "IfcSite" : "IfcBuilding"} anwenden`);
+  if (!res) return;
+  const parents = res.all ? [...ctx.nodes.values()].filter(n => n.cls.toUpperCase() === pc) : [p];
+  doMove(() => {
+    for (const q of parents) { const id = mkNode(WebIFC[c[0]], c[1], res.name, ""); aggAdd(q.id, [id]); collapsed.delete(q.id); if (q === p) curId = id; }
+    return parents.length;
+  }, `${c[2]} «${res.name}» angelegt (${parents.length}×).`);
+}
+function renameNode(id) {
+  const n = ctx.nodes.get(id); if (!n) return;
+  const nm = prompt("Neuer Name:", n.name || ""); if (nm === null || !nm.trim() || nm.trim() === n.name) return;
+  doMove(() => {
+    const raw = ifc.GetRawLineData(model, id); raw.arguments[2] = { type: 1, value: nm.trim() }; ifc.WriteRawLineData(model, raw);
+    for (const x of rows) if (x.id === id) { x.name = nm.trim(); if (x.set === "Attribute" && x.prop === "Name") x.value = x.orig = nm.trim(); }
+    return 1;
+  }, `Umbenannt: «${nm.trim()}»`);
+}
+function renderTree() {
+  const out = ['<div class="treebar"><button data-all="collapse">Alles einklappen</button><button data-all="expand">Alles ausklappen</button><button data-allempty="1" style="color:var(--bad)">Leere Knoten löschen</button></div>'], opts = [];
+  const propOn = !!( $("q").value.trim() || $("fcls").value || $("fname").value.trim() || $("fset").value || $("fprop").value.trim() || $("fval").value.trim() || $("fchg").checked );
+  const allowed = propOn ? new Set(view.map(r => r.id)) : null;
+  const elCnt = els => {
+    if (!allowed) return `${els.length} Elemente`;
+    const v = els.filter(id => allowed.has(id)).length;
+    return `${v} von ${els.length} Elemente`;
+  };
+  const walk = (n, d, hide) => {
+    const r = ranges && ranges.get(n.id), c = counts(n), kids = n.children.length, col = collapsed.has(n.id);
+    const small = [cname(n.cls), elCnt(n.elements)];
+    if (r) small.splice(1, 0, `${f2(r.z0)} – ${f2(r.z1)} m`);
+    if (col && kids) small[small.length - 1] += ` (gesamt ${total(n)})`;
+    if (c.bad || c.warn) small.push(`${c.bad ? c.bad + " ✗" : ""}${c.bad && c.warn ? " " : ""}${c.warn ? c.warn + " ⚠" : ""}`);
+    const empty = !n.elements.length && !kids && n.cls.toUpperCase() !== "IFCPROJECT";
+    if (!hide) out.push(`<div class="nrow" style="padding-left:${4 + d * 16}px">` +
+      (kids ? `<button class="tg" data-tg="${n.id}" aria-expanded="${!col}" aria-label="${col ? "Ausklappen" : "Einklappen"}">${col ? "▸" : "▾"}</button>` : `<span class="tg"></span>`) +
+      `<button class="node${n.id === curId ? " on" : ""}" data-id="${n.id}"><span>${esc(n.name || "(ohne Namen)")}</span><small>${esc(small.join(" · "))}</small></button>` +
+      `<button class="add" data-ren="${n.id}" title="Umbenennen" aria-label="Umbenennen">✎</button>` +
+      `<button class="add" data-tgt="${n.id}" title="Als Ziel setzen" aria-label="Als Ziel setzen">◎</button>` +
+      (CHILD[n.cls.toUpperCase()] ? `<button class="add" data-add="${n.id}" title="Neue ${CHILD[n.cls.toUpperCase()][2]} anlegen" aria-label="Neue ${CHILD[n.cls.toUpperCase()][2]} anlegen">＋</button>` : "") +
+      (n.cls.toUpperCase() !== "IFCPROJECT" ? `<button class="del" data-del="${n.id}" title="${empty ? "Leeren Knoten löschen" : "Knoten samt allen zugewiesenen Elementen löschen"}" aria-label="Knoten löschen">🗑</button>` : "") + `</div>`);
+    opts.push(`<option value="${n.id}">${"\u00a0\u00a0".repeat(d)}${esc(n.name || "(ohne Namen)")} (${esc(cname(n.cls))})</option>`);
+    n.children.forEach(c2 => walk(c2, d + 1, hide || col));
+  };
+  ctx.roots.forEach(r => walk(r, 0, false));
+  const c = counts(orphan);
+  out.push(`<div class="nrow"><span class="tg"></span><button class="node${curId === -1 ? " on" : ""}" data-id="-1"><span>${orphan.name}</span><small>${elCnt(orphan.elements)}${c.bad ? " · " + c.bad + " ✗" : ""}</small></button></div>`);
+  $("tree").innerHTML = out.join("");
+  const prev = $("target").value;
+  $("target").innerHTML = opts.join("");
+  if (prev && ctx.nodes.has(+prev)) $("target").value = prev;
+}
+function fixCur() {                              // gewählter Knoten verschwindet im eingeklappten Zweig -> Zweig wählen
+  const walk = (n, top) => {
+    if (n.id === curId) return top;
+    const t = top ?? (collapsed.has(n.id) ? n.id : null);
+    for (const c of n.children) { const r = walk(c, t); if (r !== undefined) return r; }
+    return undefined;
+  };
+  for (const r of ctx.roots) { const t = walk(r, null); if (t != null) { curId = t; renderElements(); } if (t !== undefined) break; }
+}
+function doDelete(id) {
+  const n = ctx.nodes.get(id); if (!n) return;
+  const nn = [], els = new Set(); (function w(x) { nn.push(x.id); x.elements.forEach(e => els.add(e)); x.children.forEach(w); })(n);
+  const deep = els.size > 0 || nn.length > 1, nm = `„${n.name || cname(n.cls)}“ (${cname(n.cls)}, #${id})`;
+  if (!confirm(deep ? `${nm}\nmit ${nn.length - 1} Unterknoten und ${els.size} Element(en) samt Verknüpfungen unwiderruflich löschen?` : `${nm} ist leer.\nKnoten samt Verknüpfungen löschen?`)) return;
+  try {
+    let X = new Set([id]);
+    if (deep) X = deleteDeep(ifc, WebIFC, model, ctx, id).X; else deleteSpatial(ifc, WebIFC, model, ctx, id);
+    moves++;
+    for (const r of rows) if (X.has(r.id)) r.deleted = true;
+    for (const k of [...patches.keys()]) if (X.has(+k.split(":")[0])) patches.delete(k);
+    for (const e of X) { xyCache.delete(e); bbCache.delete(e); geoRes.delete(e); candRes.delete(e); geoMan.delete(e); sel.delete(e); gSel.delete(e); }
+    if (X.has(curId)) curId = n.parent ?? null;
+    setStatus(deep ? `„${n.name || cname(n.cls)}“ mit ${els.size} Element(en) gelöscht.` : `„${n.name || cname(n.cls)}“ gelöscht.`);
+  } catch (e) { console.error(e); setStatus("Löschen nicht möglich: " + e.message, true); }
+  refreshSpatial(); updateInfo(); if (tab === "geo") gRefresh();
+}
+function stText(e) {
+  if (!e) return "nicht analysiert";
+  switch (e.state) {
+    case "ok": return e.pt ? "✓ passt (nur Platzierung)" : "✓ passt";
+    case "warn": return "⚠ ragt heraus: " + [e.over > 1e-6 ? `${f2(e.over)} m oben` : "", e.under > 1e-6 ? `${f2(e.under)} m unten` : ""].filter(Boolean).join(", ");
+    case "bad": return "✗ liegt überwiegend in anderem Geschoss";
+    case "reco": return "• kein Geschoss zugeordnet";
+    default: return "– keine Höhe ermittelbar";
+  }
+}
+function recoText(e) {
+  if (!e || e.reco == null) return "";
+  return `${nm(e.reco)} (${e.part > 0 ? Math.round(e.part * 100) + " % der Höhe" : "nächstgelegen"})`;
+}
+let tblIds = null, sgCur = null, sv = null, xv = null, sgM = null, sgDrag = 0, sgMode = null;
+const sgGeo = (M, i) => ({ x: M.pl + (i * M.bw + 1 - M.ox) * M.kx, w: Math.max(2, M.bw - 2) * M.kx });
+function drawSg() {
+  const s = $("sg"); if (!ranges || !ctx) { s.innerHTML = ""; return; }
+  const cn = curNode(); if (curId !== sgCur) { sgCur = curId; sv = xv = null; }
+  let L0 = [...ranges.values()].filter(r => ctx.nodes.has(r.id));
+  if (cn && curId !== -1) {
+    const ids = new Set(); (function w(x) { ids.add(x.id); x.children.forEach(w); })(cn);
+    L0 = L0.filter(r => ids.has(r.id));
+    if (!L0.length) { let a = Infinity, b = -Infinity; for (const e of elsOf(cn).concat(isSpace(cn) ? [cn.id] : [])) { const z = zr.get(e); if (z) { a = Math.min(a, z[0]); b = Math.max(b, z[1]); } } if (isFinite(a)) L0 = [{ id: cn.id, z0: a, z1: b, est: "", pseudo: true }]; }
+  }
+  const L = L0.sort((a, b) => ((ctx.nodes.get(a.id).parent ?? -1) - (ctx.nodes.get(b.id).parent ?? -1)) || a.z0 - b.z0);
+  if (!L.length) { s.innerHTML = ""; sgM = null; return; }
+  const W = s.clientWidth || 400, H = s.clientHeight || 150, pl = 34, pb = 24, pt = 10, n = L.length, bw = (W - pl - 4) / n;
+  const kx = xv ? n * bw / (xv[1] - xv[0]) : 1, ox = xv ? xv[0] : 0;
+  const E = new Map(), zs = [];
+  for (const r of L) { const a = []; for (const id of elsOf(ctx.nodes.get(r.id)).concat(r.pseudo && isSpace(ctx.nodes.get(r.id)) ? [r.id] : [])) { const z = tblIds && !tblIds.has(id) ? null : zr.get(id); if (z) { a.push([id, z[0], z[1]]); zs.push(z[0], z[1]); } } a.sort((p, q) => p[1] - q[1]); E.set(r.id, a); }
+  let lo = Math.min(...L.map(r => r.z0), ...zs), hi = Math.max(...L.map(r => r.z1), ...zs); if (sv) { lo = sv[0]; hi = sv[1]; } const sp = hi - lo || 1, y = z => pt + (H - pt - pb) * (1 - (z - lo) / sp);
+  sgM = { lo, hi, H, pt, pb, pl, bw, kx, ox, L, E };
+  const st = (sv ? [0.1, 0.2, 0.5, 1, 2] : []).concat([5, 10, 20, 50, 100]).find(d => sp / d <= (H - pt - pb) / 16) || 100;
+  let o = `<defs><clipPath id="cp"><rect x="${pl}" y="${pt}" width="${W}" height="${H - pt - pb}"/></clipPath><clipPath id="cpx"><rect x="${pl}" y="0" width="${W}" height="${H}"/></clipPath></defs>`;
+  for (let k = Math.ceil(lo / st - 1e-9), v; (v = +(k * st).toFixed(2)) <= hi + 1e-9; k++) o += `<line x1="${pl}" x2="${W}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${pl - 3}" y="${y(v) + 3}" text-anchor="end">${v}</text>`;
+  L.forEach((r, i) => {
+    const nd = ctx.nodes.get(r.id), { x, w } = sgGeo(sgM, i), t = y(r.z1), h = Math.max(1, y(r.z0) - t);
+    if (x + w < pl || x > W) return;
+    const est = /^(Median|höchstes|unbekannt)/.test(r.est), man = r.manual || r.est === "manuell", nm = nd.name || "?", mc = Math.max(2, Math.floor(bw * kx / 5));
+    o += `<g data-id="${r.id}" clip-path="url(#cpx)"><g clip-path="url(#cp)"><rect class="b${est ? " e" : ""}${man ? " m" : ""}${r.id === curId ? " s" : ""}" x="${x}" y="${t}" width="${w}" height="${h}"/>${(() => { const A = E.get(r.id), n = A.length, bwk = w / (n || 1); let u = "", sl = ""; A.forEach(([id, a, b], k) => { const bx = x + k * bwk, by = y(b), bh = Math.max(1, y(a) - by); if (sel.has(id)) sl += `<rect class="l" x="${bx}" y="${by}" width="${Math.max(1, bwk - .3)}" height="${bh}"/>`; else u += `M${bx} ${by}h${Math.max(.6, bwk - .3)}v${bh}h${-Math.max(.6, bwk - .3)}z`; }); return (u ? `<path class="u" d="${u}"/>` : "") + sl; })()}</g><text x="${x + w / 2}" y="${H - 12}" text-anchor="middle">${esc(nm.length > mc ? nm.slice(0, mc - 1) + "…" : nm)}</text><text x="${x + w / 2}" y="${H - 3}" text-anchor="middle">${f2(r.z1 - r.z0)}</text></g>`;
+  });
+  s.setAttribute("viewBox", `0 0 ${W} ${H}`); s.innerHTML = o;
+}
+const sgTip = (mx, my, html) => {
+  const t = $("sgtip"); if (!html) { t.hidden = true; return; }
+  t.innerHTML = html; t.hidden = false; const ww = $("sgw").clientWidth;
+  t.style.left = (mx + 12 + t.offsetWidth > ww ? Math.max(0, mx - t.offsetWidth - 12) : mx + 12) + "px"; t.style.top = (my + 12) + "px";
+};
+$("sg").onmousemove = e => {
+  if (!sgM || sgDrag || sgMode) return sgTip(0, 0, "");
+  const M = sgM, b = $("sg").getBoundingClientRect(), mx = e.clientX - b.left, my = e.clientY - b.top;
+  const i = Math.floor(((mx - M.pl) / M.kx + M.ox) / M.bw); if (mx < M.pl || i < 0 || i >= M.L.length) return sgTip(0, 0, "");
+  const g = sgGeo(M, i), r = M.L[i]; if (mx < g.x || mx > g.x + g.w) return sgTip(0, 0, "");
+  const ph = M.H - M.pt - M.pb, y = z => M.pt + ph * (1 - (z - M.lo) / ((M.hi - M.lo) || 1)), A = M.E.get(r.id), k = Math.floor((mx - g.x) / (g.w / (A.length || 1))), el = A[k];
+  if (el && my >= y(el[2]) - 2 && my <= y(el[1]) + 2) { const x = elInfo(el[0]); return sgTip(mx, my, `<b>${esc(x.cls)}</b> · ${esc(x.name || "–")}<br>z ${f2(el[1])} – ${f2(el[2])} m · Höhe ${f2(el[2] - el[1])} m`); }
+  if (my >= y(r.z1) && my <= y(r.z0)) sgTip(mx, my, `<b>${esc(ctx.nodes.get(r.id).name || "?")}</b><br>${f2(r.z0)} – ${f2(r.z1)} m${r.est ? " · " + esc(r.est) : ""}${r.manual ? " · manuell" : ""}`); else sgTip(0, 0, "");
+};
+$("sg").onmouseleave = () => sgTip(0, 0, "");
+$("sg").addEventListener("wheel", e => {
+  if (!sgM) return; e.preventDefault(); sgTip(0, 0, "");
+  const { lo, hi, H, pt, pb } = sgM, ph = H - pt - pb, py = e.clientY - $("sg").getBoundingClientRect().top, sp = hi - lo;
+  const z = lo + (H - pb - py) / ph * sp, f = e.deltaY > 0 ? 1.2 : 1 / 1.2, n = Math.max(0.5, sp * f);
+  const a = z - (z - lo) * n / sp; sv = [a, a + n]; drawSg();
+}, { passive: false });
+const setMode = m => { sgMode = sgMode === m ? null : m; $("sgsel").setAttribute("aria-pressed", sgMode === "pick"); $("sgzoom").setAttribute("aria-pressed", sgMode === "zoom"); $("sg").classList.toggle("pick", !!sgMode); };
+$("sgsel").onclick = () => setMode("pick");
+$("sgzoom").onclick = () => setMode("zoom");
+const sgReset = () => { sv = xv = null; drawSg(); };
+$("sgreset").onclick = sgReset;
+$("sg").ondblclick = sgReset;
+$("sgw").oncontextmenu = e => e.preventDefault();
+$("sg").onselectstart = e => e.preventDefault();
+$("sg").onmousedown = e => e.preventDefault();
+$("sg").onpointerdown = e => {
+  if (e.button !== 0 || !sgM) return; sgTip(0, 0, "");
+  if (sgMode) {
+    e.preventDefault(); const sg = $("sg"), b = sg.getBoundingClientRect(), x0 = e.clientX - b.left, y0 = e.clientY - b.top, M = sgM, add = e.shiftKey, mode = sgMode;
+    const r = document.createElementNS("http://www.w3.org/2000/svg", "rect"); r.setAttribute("class", "r"); sg.appendChild(r); sgDrag = 1;
+    const box = ev2 => { const x = ev2.clientX - b.left, y = ev2.clientY - b.top; return [Math.min(x, x0), Math.min(y, y0), Math.abs(x - x0), Math.abs(y - y0)]; };
+    const mv = ev2 => { const q = box(ev2); r.setAttribute("x", q[0]); r.setAttribute("y", q[1]); r.setAttribute("width", q[2]); r.setAttribute("height", q[3]); };
+    const up = ev2 => {
+      window.removeEventListener("pointermove", mv); window.removeEventListener("pointerup", up); r.remove(); setTimeout(() => sgDrag = 0);
+      const [x, y, w, h] = box(ev2), ph = M.H - M.pt - M.pb, zOf = py => M.lo + (M.H - M.pb - py) / ph * (M.hi - M.lo), za = zOf(y + h), zb = zOf(y), xo = px => (px - M.pl) / M.kx + M.ox;
+      setMode(mode);
+      if (mode === "zoom") {
+        if (w > 6) { const tot = M.L.length * M.bw, a = Math.max(0, xo(x)), c = Math.min(tot, xo(x + w)); if (c - a > 1) xv = [a, c]; }
+        if (h > 6 && zb - za > 0.1) sv = [za, zb];
+        drawSg(); return;
+      }
+      const i0 = Math.max(0, Math.floor(xo(x) / M.bw)), i1 = Math.min(M.L.length - 1, Math.floor(xo(x + w) / M.bw)); let n = 0;
+      if (!add) sel.clear();
+      for (let i = i0; i <= i1; i++) { const A = M.E.get(M.L[i].id), g = sgGeo(M, i), bk = g.w / (A.length || 1); A.forEach(([id, a, b], k) => { const xa = g.x + k * bk; if (xa + bk >= x && xa <= x + w && b >= za && a <= zb) { sel.add(id); n++; } }); }
+      renderElements(); setStatus(n ? `${n} Element(e) im Graph gewählt.` : "Keine Elemente im Bereich (ggf. «Höhen analysieren» klicken).", !n);
+    };
+    window.addEventListener("pointermove", mv); window.addEventListener("pointerup", up); return;
+  }
+  if (!sv && !xv) return; const x0 = e.clientX, y0 = e.clientY, v0 = sv ? sv.slice() : [sgM.lo, sgM.hi], x00 = xv ? xv.slice() : null, k = (v0[1] - v0[0]) / (sgM.H - sgM.pt - sgM.pb), kx = sgM.kx; sgDrag = 0;
+  const mv = ev2 => { const dy = ev2.clientY - y0, dx = ev2.clientX - x0; if (Math.abs(dy) + Math.abs(dx) > 3) sgDrag = 1; if (sgDrag) { if (sv) sv = [v0[0] + dy * k, v0[1] + dy * k]; if (x00) xv = [x00[0] - dx / kx, x00[1] - dx / kx]; drawSg(); } };
+  const up = () => { window.removeEventListener("pointermove", mv); window.removeEventListener("pointerup", up); setTimeout(() => sgDrag = 0); };
+  window.addEventListener("pointermove", mv); window.addEventListener("pointerup", up);
+};
+$("sg").onclick = e => { if (sgDrag || sgMode) return; const g = e.target.closest("[data-id]"); if (!g) return; curId = +g.dataset.id; renderTree(); renderElements(); };
+window.addEventListener("resize", () => { if (tab === "spatial") drawSg(); });
+function renderElements() {
+  const n = curNode(), q = $("eq").value.trim().toLowerCase(), only = $("only").checked;
+  const propOn = !!( $("q").value.trim() || $("fcls").value || $("fname").value.trim() || $("fset").value || $("fprop").value.trim() || $("fval").value.trim() || $("fchg").checked );
+  $("pfilt").hidden = !propOn;
+  const allowed = propOn ? new Set(view.map(r => r.id)) : null;
+  const els = n ? (n.virtual ? n.elements : (isSpace(n) ? [n.id] : []).concat(elsOf(n))) : [...new Set([...ctx.nodes.values()].flatMap(elsOf).concat(ctx.orphans))];
+  let info;
+  if (!n) info = "<b>Keine Strukturauswahl</b> · alle Elemente (Strukturfilter aus). Knoten im Baum anklicken zum Filtern.";
+  else if (n.virtual) info = "<b>Nicht zugeordnet</b>: Elemente ohne <i>IfcRelContainedInSpatialStructure</i>.";
+  else info = `<b>${esc(n.name || "(ohne Namen)")}</b> · ${esc(cname(n.cls))} · #${n.id} · ${esc(n.gid)}<br>${n.elements.length} Elemente direkt, ${n.children.length} Unterknoten`;
+  const r = n && ranges && ranges.get(n.id);
+  if (r) info += `<br>Höhe (geschätzt): <b>${f2(r.z0)} – ${f2(r.z1)} m</b> (${f2(r.z1 - r.z0)} m, Oberkante: ${esc(r.est)})` + (r.id != null && ranges.src ? `<br>Untergrenze: <b>${r.slab ? "Unterkante Bodenplatte" : r.slabOn && analyzed ? "Geschosshöhe (keine Bodenplatte gefunden)" : "Geschosshöhe"}</b> (Geschosshöhe lt. Quelle: ${f2(r.zref)} m)` : "") +
+    (isFinite(r.lo) ? ` · Elemente tatsächlich: ${f2(r.lo)} – ${f2(r.hi)} m` : "");
+  if (r && ctx.nodes.has(n.id) && n.cls.toUpperCase() === "IFCBUILDINGSTOREY")
+    info += `<br>Basis-Quelle: <b>${SRC[ranges.src]}</b>${r.manual ? " (manuell korrigiert)" : ""} · Platzierung: ${fq(r.P)} m · Elevation: ${fq(r.E)} m · Elevation + Gebäude: ${fq(r.EB)} m` +
+      `<br>Korrektur: Basis <input type="number" id="ov0" step="0.01" value="${r.z0.toFixed(3)}" aria-label="Basis in Metern"> m · Oberkante <input type="number" id="ov1" step="0.01" value="${r.z1.toFixed(3)}" aria-label="Oberkante in Metern"> m <button id="ovreset">Zurücksetzen</button>`;
+  if (!analyzed) info += `<br><i>Für Höhen je Element und Empfehlungen „Höhen analysieren“ klicken.</i>`;
+  if (!geoRes.size) info += `<br><i>Für Strasse/Quartier „Geo analysieren“ klicken (LV95, Stadt Zürich WFS).</i>`;
+  $("nodeinfo").innerHTML = info;
+  const list = els.map(id => {
+    let xy = xyCache.get(id);
+    if (xy === undefined) { xy = placementXY(ifc, model, id, scale); xyCache.set(id, xy); }
+    return { id, ...elInfo(id), e: ev && ev.get(id), xy, bb: bbCache.get(id), g: geoRes.get(id) };
+  }).filter(x => (!allowed || allowed.has(x.id)) && (!q || (x.cls + x.name + x.gid + (x.g ? x.g.sn + x.g.qn : "")).toLowerCase().includes(q)) && (!only || (x.e && ["warn", "bad", "reco"].includes(x.e.state))));
+  const pass = id => { const x = { id, ...elInfo(id) }, e = ev && ev.get(id), g = geoRes.get(id); return (!allowed || allowed.has(id)) && (!q || (x.cls + x.name + x.gid + (g ? g.sn + g.qn : "")).toLowerCase().includes(q)) && (!only || (e && ["warn", "bad", "reco"].includes(e.state))); };
+  if (n && curId !== -1) { const sub = []; (function w(x) { sub.push(...elsOf(x)); x.children.forEach(w); })(n); if (isSpace(n)) sub.push(n.id); tblIds = new Set(sub.filter(pass)); } else tblIds = new Set(list.map(x => x.id));
+  drawSg();
+  $("eb").innerHTML = list.slice(0, 1000).map(x => {
+    const e = x.e, st = stText(e), rc = recoText(e), g = x.g, xy = x.xy;
+    return `<tr class="${e && (e.state === "bad" ? "st-bad" : e.state === "warn" ? "st-warn" : "")}"><td><input type="checkbox" data-id="${x.id}" data-st="${e ? e.state : ""}"${sel.has(x.id) ? " checked" : ""} aria-label="Auswählen"></td>
+    <td class="num">${x.id}</td><td>${esc(x.cls)}</td><td title="${esc(x.name)}">${esc(x.name)}</td><td class="gid">${esc(x.gid)}</td>
+    <td class="num">${e && e.zmin != null ? f2(e.zmin) : "–"}</td><td class="num">${e && e.zmax != null ? f2(e.zmax) : "–"}</td>
+    <td class="st" title="${esc(st)}">${esc(st)}</td><td title="${esc(rc)}">${esc(rc)}</td></tr>`;
+  }).join("") + (list.length > 1000 ? `<tr><td colspan="18">… ${list.length - 1000} weitere Zeilen (Filter nutzen)</td></tr>` : "");
+  $("mvnode").disabled = !n || n.virtual || ctx.roots.some(x => x.id === n.id);
+  $("mvnode").textContent = !n || n.virtual ? "Knoten unter Ziel hängen" : `„${n.name || "Knoten"}“ unter Ziel hängen`;
+  updateSel();
+}
+function updateSel() {
+  $("selcount").textContent = sel.size ? `${sel.size} gewählt` : "";
+  const boxes = [...$("eb").querySelectorAll("input[data-id]")];
+  drawSg(); const hdr = $("selhdr");
+  if (hdr) hdr.checked = boxes.length > 0 && boxes.every(c => c.checked);
+}
+
+$("tabs").onclick = e => { const b = e.target.closest("button[data-tab]"); if (b) showTab(b.dataset.tab); };
+$("tree").onclick = e => {
+  const t = e.target, all = t.closest("[data-all]"), empty = t.closest("[data-allempty]"), tg = t.closest("[data-tg]"), del = t.closest("[data-del]"), add = t.closest("[data-add]"), ren = t.closest("[data-ren]"), tgt = t.closest("[data-tgt]");
+  if (all) { collapsed.clear(); if (all.dataset.all === "collapse") for (const n of ctx.nodes.values()) if (n.children.length) collapsed.add(n.id); fixCur(); renderTree(); return; }
+  if (empty) { deleteEmptyNodes(); return; }
+  if (tg) { const id = +tg.dataset.tg; collapsed.has(id) ? collapsed.delete(id) : collapsed.add(id); fixCur(); renderTree(); return; }
+  if (del) { doDelete(+del.dataset.del); return; }
+  if (add) { addChild(+add.dataset.add); return; }
+  if (ren) { renameNode(+ren.dataset.ren); return; }
+  if (tgt) { $("target").value = tgt.dataset.tgt; return; }
+  const b = t.closest(".node"); if (!b) return;
+  const id = +b.dataset.id;
+  curId = curId === id ? null : id;
+  renderTree(); renderElements();
+};
+function deleteEmptyNodes() {
+  if (!ctx || model === null) return setStatus("Kein Modell geladen.", true);
+  if (!confirm("Alle leeren Knoten (0 Elemente und keine Unterknoten) löschen?\nIfcProject bleibt erhalten.")) return;
+  let n = 0;
+  try {
+    let again = true;
+    while (again) {
+      again = false;
+      ctx = readSpatial(ifc, WebIFC, model);
+      const empties = [...ctx.nodes.values()].filter(x => !x.elements.length && !x.children.length && x.cls.toUpperCase() !== "IFCPROJECT");
+      for (const x of empties) {
+        try {
+          deleteSpatial(ifc, WebIFC, model, ctx, x.id);
+          for (const r of rows) if (r.id === x.id) r.deleted = true;
+          for (const k of [...patches.keys()]) if (k.startsWith(x.id + ":")) patches.delete(k);
+          if (curId === x.id) curId = null;
+          n++; again = true;
+        } catch (err) { console.warn("Leer löschen", x.id, err); }
+      }
+    }
+    moves += n;
+    setStatus(n ? `${n} leere Knoten gelöscht.` : "Keine leeren Knoten.");
+  } catch (err) { console.error(err); setStatus("Fehler beim Löschen: " + err.message, true); }
+  refreshSpatial(); updateInfo();
+}
+$("eq").oninput = renderElements;
+$("only").onchange = renderElements;
+$("slab").onchange = () => { if (ctx) { evaluate(); renderTree(); renderElements(); } };
+$("bsrc").onchange = () => { if (ctx) { evaluate(); renderTree(); renderElements(); } };
+$("nodeinfo").onchange = e => {
+  const t = e.target.id; if (!ctx || (t !== "ov0" && t !== "ov1")) return;
+  const v = parseFloat(e.target.value), o = { ...(over.get(curId) || {}) }, k = t === "ov0" ? "z0" : "z1";
+  isFinite(v) ? o[k] = v : delete o[k];
+  Object.keys(o).length ? over.set(curId, o) : over.delete(curId);
+  evaluate(); renderTree(); renderElements();
+};
+$("nodeinfo").onclick = e => { if (e.target.id === "ovreset") { over.delete(curId); evaluate(); renderTree(); renderElements(); } };
+$("tol").onchange = () => { if (ctx) { evaluate(); renderTree(); renderElements(); } };
+$("eb").onchange = e => { const c = e.target.closest("input[data-id]"); if (!c) return; c.checked ? sel.add(+c.dataset.id) : sel.delete(+c.dataset.id); updateSel(); };
+$("selhdr").onchange = () => {
+  const on = $("selhdr").checked;
+  const boxes = [...$("eb").querySelectorAll("input[data-id]")];
+  if (on) boxes.forEach(c => { c.checked = true; sel.add(+c.dataset.id); });
+  else { sel.clear(); boxes.forEach(c => { c.checked = false; }); }
+  updateSel();
+};
+$("selbad").onclick = () => {
+  if (!analyzed) return setStatus("Bitte zuerst „Höhen analysieren“.", true);
+  for (const c of $("eb").querySelectorAll("input[data-st=bad],input[data-st=reco]")) { c.checked = true; sel.add(+c.dataset.id); }
+  updateSel();
+};
+
+$("ana").onclick = async () => {
+  $("ana").disabled = true;
+  try {
+    const ids = [...new Set([...ctx.nodes.values()].flatMap(elsOf).concat(ctx.orphans))], res = new Map(), CH = 200;
+    for (let i = 0; i < ids.length; i += CH) {
+      const part = ids.slice(i, i + CH);
+      try { zRangesChunk(ifc, model, part, res); }
+      catch (e) { for (const id of part) { try { zRangesChunk(ifc, model, [id], res); } catch (e2) { console.warn("Geometrie fehlgeschlagen", id, e2); } } }
+      setStatus(`Geometrie ${Math.min(i + CH, ids.length).toLocaleString("de")} / ${ids.length.toLocaleString("de")} …`); await tick();
+    }
+    let pt = 0;
+    for (const id of ids) if (!res.has(id)) { const z = placementZ(ifc, model, id, scale); if (z != null) { res.set(id, [z, z, true]); pt++; } }
+    zr = res; analyzed = true;
+    setStatus(`Höhenanalyse fertig: ${res.size - pt} Elemente mit Geometrie, ${pt} nur mit Platzierung, ${ids.length - res.size} ohne Höhe.`);
+    evaluate(); renderTree(); renderElements();
+  } catch (e) { console.error(e); setStatus("Fehler bei der Höhenanalyse: " + e.message, true); }
+  $("ana").disabled = false;
+};
+
+$("geo").onclick = () => {
+  if (!ctx || model === null) return setStatus("Kein Modell geladen.", true);
+  const ids = gSel.size ? [...gSel] : gPts.filter(p => p.f).map(p => p.id);
+  if (!ids.length) return setStatus("Keine Punkte: zuerst «XY der Elemente».", true);
+  runGeo(ids);
+};
+async function xyAll() {
+  if (!ctx || model === null) return setStatus("Kein Modell geladen.", true);
+  const ids = [...new Set([...ctx.nodes.values()].flatMap(x => x.elements).concat(ctx.orphans))], useBB = $("usebb").checked;
+  $("gxy").disabled = true;
+  try {
+    for (let i = 0; i < ids.length; i += 500) {
+      for (const id of ids.slice(i, i + 500)) if (!xyCache.has(id)) { let xy = null; try { xy = placementXY(ifc, model, id, scale); } catch (e) { console.warn("[XY]", id, e); } xyCache.set(id, xy); }
+      setStatus(`XY ${Math.min(i + 500, ids.length)} / ${ids.length} …`); await tick();
+    }
+    if (useBB) {
+      const need = ids.filter(id => !bbCache.has(id));
+      for (let i = 0; i < need.length; i += 100) {
+        const part = need.slice(i, i + 100), res = new Map();
+        setStatus(`BBox ${i} / ${need.length} …`); await tick();
+        try { bboxChunk(ifc, model, part, res, scale); } catch (e) { console.warn("[XY] BBox-Fehler", e); }
+        for (const id of part) bbCache.set(id, res.get(id) || null);
+      }
+    }
+    setStatus(`XY für ${ids.length} Element(e) geholt${useBB ? " (inkl. BBox-Mitte)" : ""}.`);
+    gView = null; gRefresh();
+  } catch (e) { console.error(e); setStatus("Fehler bei XY: " + e.message, true); }
+  $("gxy").disabled = false;
+}
+$("gxy").onclick = xyAll;
+const viewIds = () => [...new Set(view.map(r => r.id))].filter(id => !ctx || !ctx.nodes.has(id));
+async function runGeo(ids) {
+  geoParams();
+  if (!ctx || model === null) return setStatus("Kein Modell geladen.", true);
+  if (!ids.length) return setStatus("Keine Elemente: Knoten wählen, Elemente markieren bzw. Filter setzen.", true);
+  $("geo").disabled = true;
+  setStatus(`Geo startet für ${ids.length} Element(e) …`);
+  await tick();
+  try {
+    let ok = 0, fail = 0, noxy = 0;
+    candRes.clear(); geoRes.clear(); geoCache.clear();
+    const need = ids.filter(id => !bbCache.has(id));
+    for (let i = 0; i < need.length; i += 100) {
+      const part = need.slice(i, i + 100), res = new Map();
+      setStatus(`BBox ${i} / ${need.length} …`); await tick();
+      try { bboxChunk(ifc, model, part, res, scale); } catch (e) { console.warn("[Geo] BBox-Fehler", e); }
+      for (const id of part) bbCache.set(id, res.get(id) || null);
+    }
+    const BATCH = 5, points = new Map();
+    for (let i = 0; i < ids.length; i += BATCH) {
+      const part = ids.slice(i, i + BATCH);
+      await Promise.all(part.map(async id => {
+        try {
+          let xy = xyCache.get(id);
+          if (xy === undefined) { xy = placementXY(ifc, model, id, scale); xyCache.set(id, xy); }
+          if (!xy || !isFinite(xy[0]) || !isFinite(xy[1])) { console.warn("[Geo] Element #" + id, "ohne gültige XY", xy); noxy++; return; }
+          const bb = bbCache.get(id); glog("[Geo] Element #" + id, "Platzierung XY", xy, "BBox-Mitte XY", bb);
+          if ($("usebb").checked && bb) xy = bb;
+          points.set(id, xy);
+          await loadGeoData(xy[0], xy[1]);
+        } catch (e) { console.warn("Geo", id, e); fail++; }
+      }));
+      setStatus(`GIS-Daten laden ${Math.min(i + BATCH, ids.length)} / ${ids.length} …`);
+      await tick();
+    }
+    geoCache.clear();
+    for (const [id, xy] of points) { candRes.set(id, geoFor(xy[0], xy[1])); ok++; }
+    const ns = resolveGeo();
+    setStatus(`Geo fertig: ${ok} lokal zugeordnet (${ns} Strassen), ${noxy} ohne XY, ${fail} Fehler. GIS-Cache ${streetGeoms.size} Strassen / ${quartierGeoms.size} Quartiere.`);
+    if (curNode()) renderElements();
+    if (tab === "geo") { gView = null; gRefresh(); }
+  } catch (e) {
+    console.error(e);
+    setStatus("Fehler bei Geo: " + e.message, true);
+  }
+  $("geo").disabled = false;
+}
+
+function doMove(fn, msg) {
+  try { const n = fn(); moves += n; setStatus(n ? msg : "Nichts zu tun: bereits am Ziel."); }
+  catch (e) { console.error(e); setStatus("Fehler beim Verschieben: " + e.message, true); }
+  sel.clear(); refreshSpatial(); updateInfo();
+}
+$("mvel").onclick = () => {
+  const t = +$("target").value, tn = ctx.nodes.get(t);
+  if (!sel.size) return setStatus("Bitte zuerst Elemente auswählen.", true);
+  if (!tn || tn.cls.toUpperCase() === "IFCPROJECT") return setStatus("Ziel muss ein räumliches Element sein (Site, Building, Storey, …).", true);
+  const ids = [...sel];
+  doMove(() => moveElements(ifc, WebIFC, model, ctx, ids, t), `Elemente nach „${tn.name}“ verschoben (Platzierung unverändert).`);
+};
+$("mvreco").onclick = () => {
+  if (!analyzed) return setStatus("Bitte zuerst „Höhen analysieren“.", true);
+  const groups = new Map();
+  for (const id of sel) { const e = ev.get(id); if (e && e.reco != null) (groups.get(e.reco) || groups.set(e.reco, []).get(e.reco)).push(id); }
+  if (!groups.size) return setStatus("Für die Auswahl gibt es keine Empfehlung.", true);
+  doMove(() => { let n = 0; for (const [t, ids] of groups) n += moveElements(ifc, WebIFC, model, ctx, ids, t); return n; },
+    `Auswahl in ${groups.size} empfohlene Geschoss(e) verschoben (Platzierung unverändert).`);
+};
+$("mvnode").onclick = () => {
+  const t = +$("target").value, tn = ctx.nodes.get(t), n = curNode();
+  if (!tn) return setStatus("Bitte ein Ziel wählen.", true);
+  doMove(() => moveSpatial(ifc, WebIFC, model, ctx, n.id, t), `„${n.name}“ unter „${tn.name}“ gehängt (Platzierung unverändert).`);
+};
+
+function mkNode(type, nArgs, name, long, copy) {
+  ifc.WriteLine(model, ifc.CreateIfcEntity(model, type, ifc.CreateIFCGloballyUniqueId(model), relOwner(ctx), ...Array(nArgs).fill(null)));
+  const id = ifc.GetMaxExpressID(model), raw = ifc.GetRawLineData(model, id);
+  raw.arguments[2] = { type: 1, value: name };
+  if (long) raw.arguments[7] = { type: 1, value: long };
+  raw.arguments[8] = { type: 3, value: "ELEMENT" };
+  const base = JSON.stringify(raw);
+  if (copy != null) { try { const sr = ifc.GetRawLineData(model, copy); raw.arguments[7] = sr.arguments[7]; } catch (e) { console.warn("[Struktur] Kopie LongName/Elevation", e); } }
+  try { ifc.WriteRawLineData(model, raw); }
+  catch (e) {
+    console.warn("[Struktur] WriteRawLineData", name, JSON.stringify(raw), e);
+    try { ifc.WriteRawLineData(model, JSON.parse(base)); } catch (e2) { throw new Error("Knoten „" + name + "“ anlegen: " + e2.message); }
+  }
+  if (copy != null) {
+    try { const sl = ifc.GetLine(model, copy, false); if (sl.Elevation) { const l = ifc.GetLine(model, id, false); l.Elevation = sl.Elevation; ifc.WriteLine(model, l); } }
+    catch (e) { console.warn("[Struktur] Elevation", e); }
+  }
+  return id;
+}
+function aggAdd(parent, kids) {
+  if (!kids.length) return;
+  const rid = ctx.aggByRelating.get(parent);
+  if (rid !== undefined) { const rel = ifc.GetLine(model, rid, false); rel.RelatedObjects.push(...kids.map(REF)); ifc.WriteLine(model, rel); }
+  else ifc.WriteLine(model, ifc.CreateIfcEntity(model, WebIFC.IFCRELAGGREGATES, ifc.CreateIFCGloballyUniqueId(model), relOwner(ctx), null, null, REF(parent), kids.map(REF)));
+}
+
+function placeIn(ids, tgt) {   // Elemente in Site/Building/Storey einordnen; bei Building bleibt das Geschoss (gleicher Name) erhalten
+  const cls = tgt.cls.toUpperCase(), elNode = new Map(), targets = new Map(), newSt = [];
+  for (const n of ctx.nodes.values()) for (const e of n.elements) elNode.set(e, n);
+  for (const id of ids) {
+    let t = tgt.id;
+    const src = elNode.get(id);
+    if (cls === "IFCBUILDING" && src && src.cls.toUpperCase() === "IFCBUILDINGSTOREY") {
+      let st = tgt.children.find(c => c.cls.toUpperCase() === "IFCBUILDINGSTOREY" && c.name === src.name);
+      if (!st) { const nid = mkNode(WebIFC.IFCBUILDINGSTOREY, 8, src.name, "", src.id); st = { id: nid, cls: "IfcBuildingStorey", name: src.name, children: [], elements: [] }; tgt.children.push(st); newSt.push(nid); }
+      t = st.id;
+    }
+    (targets.get(t) || targets.set(t, []).get(t)).push(id);
+  }
+  aggAdd(tgt.id, newSt);
+  let n = 0; for (const [t, tids] of targets) n += moveElements(ifc, WebIFC, model, ctx, tids, t);
+  return n;
+}
+function refreshSpatialRows() {
+  if (!ctx) return;
+  const elNode = new Map(); for (const n of ctx.nodes.values()) for (const e of n.elements) elNode.set(e, n);
+  for (const r of spRows) {
+    let n = elNode.get(r.id), nid = -1;
+    while (n) { if (n.cls.toUpperCase() === r.sp) { nid = n.id; break; } n = n.parent != null ? ctx.nodes.get(n.parent) : null; }
+    r.nid = nid; r.value = r.orig = nid >= 0 ? ctx.nodes.get(nid).name : "";
+  }
+}
+let nodeRowIds = new Set();
+const elOrd = new Map(); let rowsDirty = false;
+function pushRow(o) {
+  if (!elOrd.has(o.id)) elOrd.set(o.id, elOrd.size); else if (rows.length && rows[rows.length - 1].id !== o.id) rowsDirty = true;
+  o.i = rows.length; o.orig = o.value;
+  o.hay = [o.cls, o.name, o.gid, o.set, o.prop].join("\u0001").toLowerCase();
+  rows.push(o);
+  if (o.ed) { const k = o.tid + ":" + o.f; o.key = k; (byKey.get(k) || byKey.set(k, []).get(k)).push(o); }
+}
+function syncNodeRows() {   // neue räumliche Knoten (z. B. per ＋ angelegt) als Zeilen aufnehmen
+  for (const n of ctx.nodes.values()) {
+    if (nodeRowIds.has(n.id)) continue;
+    nodeRowIds.add(n.id);
+    try {
+      const l = ifc.GetLine(model, n.id, false), b = { id: n.id, cls: ifc.GetNameFromTypeCode(l.type), name: val(l.Name), gid: val(l.GlobalId) };
+      for (const a of ATTRS) if (l[a] != null) pushRow({ ...b, set: "Attribute", prop: a, value: val(l[a]), f: a, ed: true, tid: n.id });
+    } catch (e) { console.warn("Knoten", n.id, e); }
+  }
+}
+function refreshClassFilter() {
+  const live = rows.filter(r => !r.deleted);
+  for (const [id, label, key] of [["fcls", "Alle Klassen", "cls"], ["fset", "Alle Psets", "set"]]) {
+    const el = $(id), v = el.value;
+    el.innerHTML = `<option value="">${label}</option>` + [...new Set(live.map(r => r[key]))].sort().map(x => `<option>${esc(x)}</option>`).join("");
+    el.value = v;
+  }
+}
+function ensureCtx() {
+  if (ctx) return;
+  ctx = readSpatial(ifc, WebIFC, model);
+  curId = ctx.roots.length ? ctx.roots[0].id : -1;
+  if (scaleFor !== model) { scale = lengthScale(ifc, WebIFC, model); scaleFor = model; }
+  orphan.elements = ctx.orphans;
+  nodeRowIds = new Set(ctx.nodes.keys());
+}
+function assignSpatial(r, nid) {
+  const tgt = ctx && ctx.nodes.get(nid); if (!tgt) return;
+  const ids = $("fall").checked ? [...new Set(view.filter(x => x.sp === r.sp).map(x => x.id))] : [r.id];
+  doMove(() => placeIn(ids, tgt), `Zugewiesen an «${tgt.name}»${ids.length > 1 ? ` (${ids.length} Elemente)` : ""}`);
+  render();
+}
+function spOptions() {
+  const o = {}, lab = { IFCSITE: n => n.name, IFCBUILDING: n => n.name, IFCBUILDINGSTOREY: n => { const p = n.parent != null && ctx.nodes.get(n.parent); return p ? `${n.name} · ${p.name}` : n.name; } };
+  for (const c in lab) o[c] = [...ctx.nodes.values()].filter(n => n.cls.toUpperCase() === c).map(n => [n.id, lab[c](n)]).sort((a, b) => a[1].localeCompare(b[1], "de", { numeric: true })).map(([id, l]) => `<option value="${id}">${esc(l)}</option>`).join("");
+  return o;
+}
+function structFromGeo(srcIds) {
+  if (!ctx || model === null) return setStatus("Kein Modell geladen.", true);
+  const bad = v => v === "–" || v === "?";
+  const ids = srcIds.filter(id => { const g = geoRes.get(id); return g && !ctx.nodes.has(id) && !bad(g.qn) && !bad(g.sn); });
+  const proj = ctx.roots[0];
+  if (!proj || !ids.length) return setStatus("Keine Elemente mit Strasse und Quartier: zuerst «Geo analysieren».", true);
+  let info = "";
+  doMove(() => {
+    const W = WebIFC;
+    const all = [...ctx.nodes.values()], sites = new Map(), blds = new Map(), sts = new Map(), elNode = new Map(), newS = [], newB = new Map(), newSt = new Map(), targets = new Map(), groups = new Map();
+    for (const n of all) {
+      if (n.parent === proj.id && n.cls.toUpperCase() === "IFCSITE") sites.set(n.name, n.id);
+    }
+    for (const n of all) if (n.cls.toUpperCase() === "IFCBUILDING" && n.parent != null) blds.set(n.parent + "|" + n.name, n.id);
+    for (const n of all) { if (n.cls.toUpperCase() === "IFCBUILDINGSTOREY" && n.parent != null) sts.set(n.parent + "|" + n.name, n.id); for (const e of n.elements) elNode.set(e, n); }
+    for (const id of ids) {
+      const g = geoRes.get(id), sName = `${g.qk} : ${g.qn}`, bName = `${g.si} : ${g.sn}`, k = sName + "\u0001" + bName;
+      (groups.get(k) || groups.set(k, { sName, sLong: g.qn, bName, bLong: g.sn, ids: [] }).get(k)).ids.push(id);
+    }
+    let cs = 0, cb = 0, cst = 0, moved = 0;
+    for (const g of groups.values()) {
+      let s = sites.get(g.sName);
+      if (s === undefined) { s = mkNode(W.IFCSITE, 12, g.sName, g.sLong); sites.set(g.sName, s); newS.push(s); cs++; }
+      let b = blds.get(s + "|" + g.bName);
+      if (b === undefined) { b = mkNode(W.IFCBUILDING, 10, g.bName, g.bLong); blds.set(s + "|" + g.bName, b); (newB.get(s) || newB.set(s, []).get(s)).push(b); cb++; }
+      for (const id of g.ids) {
+        const src = elNode.get(id); let t = b;
+        if (src && src.cls.toUpperCase() === "IFCBUILDINGSTOREY") {
+          const k = b + "|" + src.name; t = sts.get(k);
+          if (t === undefined) {
+            t = mkNode(W.IFCBUILDINGSTOREY, 8, src.name, "", src.id);
+            sts.set(k, t); (newSt.get(b) || newSt.set(b, []).get(b)).push(t); cst++;
+          }
+        }
+        (targets.get(t) || targets.set(t, []).get(t)).push(id);
+      }
+    }
+    const stp = (label, fn) => { try { return fn(); } catch (e) { console.error("[Struktur] " + label, e); throw new Error(label + ": " + e.message); } };
+    stp("Sites verknüpfen", () => aggAdd(proj.id, newS));
+    for (const [s, bs] of newB) stp("Buildings verknüpfen", () => aggAdd(s, bs));
+    for (const [b, ts] of newSt) stp("Geschosse verknüpfen", () => aggAdd(b, ts));
+    for (const [t, tids] of targets) moved += stp("Elemente nach #" + t + " verschieben", () => moveElements(ifc, W, model, ctx, tids, t));
+    info = `Struktur erstellt: ${cs} Site(s), ${cb} Building(s), ${cst} Geschoss(e) neu, ${moved} Element(e) verschoben.`;
+    return cs + cb + cst + moved;
+  }, "Struktur erstellt.");
+  if (info) setStatus(info);
+}
+$("sreset").onclick = () => {
+  if (!ctx || model === null) return setStatus("Kein Modell geladen.", true);
+  const proj = ctx.roots[0];
+  if (!proj) return setStatus("Kein IfcProject gefunden.", true);
+  if (!confirm("Alle Elemente direkt unter IfcProject hängen?\n(Bestehende Containment-Zuordnungen werden entfernt.)")) return;
+  const ids = [...ctx.nodes.values()].flatMap(n => n.elements).concat(ctx.orphans);
+  if (!ids.length) return setStatus("Keine Elemente vorhanden.", true);
+  doMove(() => moveElements(ifc, WebIFC, model, ctx, ids, proj.id), `Alle ${ids.length} Element(e) unter IfcProject gehängt.`);
+};
+
+function gcStep(data) {
+  let txt = ""; for (let i = 0; i < data.length; i += 8192) txt += String.fromCharCode.apply(null, data.subarray(i, i + 8192));
+  const a = txt.indexOf("DATA;") + 5, z = txt.lastIndexOf("ENDSEC;"), head = txt.slice(0, a), tail = txt.slice(z), body = txt.slice(a, z);
+  const ents = new Map(), inb = new Map(), removed = new Set();
+  let st = 0, str = false;
+  for (let i = 0; i < body.length; i++) {
+    const c = body[i];
+    if (c === "'") str = !str;
+    else if (c === ";" && !str) {
+      const t = body.slice(st, i + 1).trim(); st = i + 1;
+      const mt = /^#(\d+)\s*=\s*([A-Za-z0-9_]*)/.exec(t);
+      if (mt) { const rs = [...t.replace(/'(?:[^']|'')*'/g, "''").matchAll(/#(\d+)/g)].map(x => +x[1]).slice(1); ents.set(+mt[1], { s: t, t: mt[2].toUpperCase(), r: rs, c: rs }); }
+    }
+  }
+  const INV = new Set(["IFCSTYLEDITEM", "IFCMATERIALDEFINITIONREPRESENTATION", "IFCSTYLEDREPRESENTATION"]), LAY = new Set(["IFCPRESENTATIONLAYERASSIGNMENT", "IFCPRESENTATIONLAYERWITHSTYLE"]);
+  for (const e of ents.values()) {   // Rückverweise (Style/Layer → Geometrie) halten Geometrie nicht am Leben
+    if (e.t === "IFCSTYLEDITEM") e.c = e.r.slice(1); else if (LAY.has(e.t)) e.c = [];
+    for (const r of e.c) inb.set(r, (inb.get(r) || 0) + 1);
+  }
+  const ROOTS = new Set(["IFCPROJECT", "IFCMAPCONVERSION", "IFCPROJECTEDCRS", ...INV, ...LAY]);
+  const isRoot = t => t === "" || t.startsWith("IFCREL") || ROOTS.has(t);
+  const rm = id => { const e = ents.get(id); if (!e || removed.has(id)) return; removed.add(id); for (const r of e.c) inb.set(r, (inb.get(r) || 0) - 1); };
+  for (let ch = true; ch;) {
+    ch = false;
+    for (const [id, e] of ents) {
+      if (removed.has(id)) continue;
+      if (!isRoot(e.t) && !(inb.get(id) > 0)) { rm(id); ch = true; continue; }
+      if (!INV.has(e.t) && !LAY.has(e.t)) continue;
+      const dead = e.r.filter(r => !ents.has(r) || removed.has(r));
+      if (!dead.length) continue;
+      if (LAY.has(e.t)) {
+        let t = e.s; for (const r of dead) t = t.replace(new RegExp("#" + r + "(?!\\d),?"), "");
+        t = t.replace(/,\s*\)/g, ")"); e.s = t; e.r = e.r.filter(r => !dead.includes(r)); e.c = [];
+        if (/\(\s*\)/.test(t)) rm(id);
+      } else rm(id);
+      ch = true;
+    }
+  }
+  const txt2 = head + "\n" + [...ents].filter(([id]) => !removed.has(id)).map(([, e]) => e.s).join("\n") + "\n" + tail;
+  const out = new Uint8Array(txt2.length); for (let i = 0; i < txt2.length; i++) out[i] = txt2.charCodeAt(i) & 255;
+  return out;
+}
+function splitBuilding(data, b) {
+  const W = WebIFC, keep = new Set(), X = new Set(), m = ifc.OpenModel(data);
+  try {
+    for (let n = b; n; n = n.parent != null ? ctx.nodes.get(n.parent) : null) keep.add(n.id);
+    const sub = n => { keep.add(n.id); n.children.forEach(sub); }; sub(b);
+    const addEl = id => {
+      if (X.has(id)) return; X.add(id);
+      for (const o of ctx.voids.get(id) || []) X.add(o);
+      const r = ctx.aggByRelating.get(id);
+      if (r !== undefined) for (const c of refIds(ifc.GetLine(m, r, false).RelatedObjects)) addEl(c);
+    };
+    for (const n of ctx.nodes.values()) if (!keep.has(n.id)) { X.add(n.id); n.elements.forEach(addEl); }
+    ctx.orphans.forEach(addEl);
+    for (const rid of idsOf(ifc, m, W.IFCRELATIONSHIP, true)) {
+      let l; try { l = ifc.GetLine(m, rid, false); } catch (e) { continue; }
+      let drop = false, ch = false;
+      for (const k of Object.keys(l)) {
+        const v = l[k];
+        if (Array.isArray(v)) {
+          if (v.length && v[0] && v[0].type === 5 && v.some(x => X.has(x.value))) { l[k] = v.filter(x => !X.has(x.value)); ch = true; if (!l[k].length) drop = true; }
+        } else if (v && v.type === 5 && X.has(v.value) && /^Relat/.test(k)) drop = true;
+      }
+      if (drop) ifc.DeleteLine(m, rid); else if (ch) ifc.WriteLine(m, l);
+    }
+    for (const id of X) { try { ifc.DeleteLine(m, id); } catch (e) { console.warn("[Split] Löschen #" + id, e); } }
+    const raw = ifc.SaveModel(m), out = gcStep(raw);
+    console.log(`[Split] ${b.name}: ${X.size} Objekte entfernt, ${(raw.length / 1048576).toFixed(1)} MB → ${(out.length / 1048576).toFixed(1)} MB`);
+    return out;
+  } finally { ifc.CloseModel(m); }
+}
+async function saveSplit(bySite) {
+  if (!ctx || model === null) return setStatus("Kein Modell geladen.", true);
+  const P = " : ", cls = n => n.cls.toUpperCase();
+  let blds = [...ctx.nodes.values()].filter(n => {
+    if (!n.name.includes(P)) return false;
+    if (bySite) return cls(n) === "IFCSITE";
+    const s = n.parent != null && ctx.nodes.get(n.parent); return cls(n) === "IFCBUILDING" && s && cls(s) === "IFCSITE" && s.name.includes(P);
+  });
+  let fb = false;
+  if (!blds.length) { blds = [...ctx.nodes.values()].filter(n => cls(n) === (bySite ? "IFCSITE" : "IFCBUILDING")); fb = true; }
+  if (!blds.length) return setStatus(bySite ? "Keine IfcSite vorhanden." : "Kein IfcBuilding vorhanden.", true);
+  for (const inp of $("tb").querySelectorAll("input")) applyEdit(inp);
+  let data = ifc.SaveModel(model);
+  if (patches.size) { try { data = patchStep(data, [...patches.values()]); } catch (e) { return setStatus("Export-Korrektur fehlgeschlagen: " + e.message, true); } }
+  $("saveb").disabled = $("saves").disabled = true;
+  const used = new Set(); let n = 0;
+  try {
+    for (const b of blds) {
+      const qk = fb ? (b.name || cls(b)) : bySite ? b.name.split(P)[0].trim() : ctx.nodes.get(b.parent).name.split(P)[0].trim() + b.name.split(P)[0].trim();
+      const base = `${qk}_KAN-ENT_ERZ`.replace(/[\\/:*?"<>|\s]+/g, "_"); let nm = base, i = 2;
+      while (used.has(nm)) nm = base + "_" + i++; used.add(nm);
+      setStatus(`${n + 1} / ${blds.length}: ${nm}.ifc …`); await tick();
+      download(splitBuilding(data, b), nm + ".ifc", "application/octet-stream"); n++;
+      await new Promise(r => setTimeout(r, 500));
+    }
+    setStatus(`${n} IFC-Datei(en) gespeichert${fb ? " (Namen von " + (bySite ? "IfcSite" : "IfcBuilding") + ", keine «Kürzel : Name»-Struktur gefunden)" : ""}.`);
+  } catch (e) { console.error(e); setStatus("Fehler beim Aufteilen: " + e.message, true); }
+  $("saveb").disabled = $("saves").disabled = false;
+}
+$("saveb").onclick = () => saveSplit(false);
+$("saves").onclick = () => saveSplit(true);
+</script>
+</body>
+</html>
