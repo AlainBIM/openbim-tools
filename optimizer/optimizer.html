@@ -359,6 +359,9 @@
     .language-toggle { display: flex; gap: 4px; }
     .lang-btn { min-width: 42px; padding: 7px 9px; font-size: .78rem; }
     .lang-btn.active { background: var(--accent); color: var(--accent-contrast, #fff); border-color: var(--accent); }
+    #flow.loading > :not(:has(#viewersBox)) { display: none !important; }
+    .mode-toggle[data-locked] .lang-btn { cursor: default; }
+    .mode-toggle[data-locked] .lang-btn:not(.active) { opacity: .35; }
     .theme-toggle {
       width: 44px;
       height: 40px;
@@ -869,6 +872,10 @@
       <div class="title-header">
         <h1>IFC Optimizer</h1>
         <div class="header-controls">
+          <div class="language-toggle mode-toggle" role="group" aria-label="Modus">
+            <button id="modeBig" type="button" class="lang-btn" aria-pressed="false" title="Grosse Dateien: RAM schonen">Big</button>
+            <button id="modeQuick" type="button" class="lang-btn" aria-pressed="false" title="Kleine Dateien: schneller Export">Quick</button>
+          </div>
           <button id="labToggle" class="lab-btn" type="button" aria-label="Labor" title="Labor" aria-pressed="false">🔬</button>
           <div class="language-toggle" role="group" aria-label="Sprache">
             <button id="langDE" type="button" class="lang-btn active" aria-pressed="true">de</button>
@@ -887,6 +894,7 @@
       <div class="status" id="sizeInfo">Noch keine Analyse vorhanden</div>
       <div class="type-summary" id="typeSummary" hidden></div>
       <div class="status" id="stLoad" hidden></div>
+      <div class="status" id="stTiming" hidden></div>
       <div class="prog" id="prog" hidden><span></span></div>
       <button id="startAnalysisBtn" class="primary" type="button" hidden disabled>Starten</button>
     </div>
@@ -1507,6 +1515,7 @@ async function loadModel(id, file) {
   if (typeof FileReaderSync === 'undefined') throw new Error('FileReaderSync ist in diesem Browser-Worker nicht verfügbar.');
   const reader = new FileReaderSync();
   self.postMessage({ id, type: 'progress', message: 'IFC wird stückweise aus der Datei gelesen (Web Worker)...' });
+  const tStart = performance.now();
   modelID = ifcApi.OpenModelFromCallback((offset, size) => {
     const data = reader.readAsArrayBuffer(file.slice(offset, offset + size));
     return new Uint8Array(data);
@@ -1516,6 +1525,7 @@ async function loadModel(id, file) {
     throw new Error('WebIFC konnte das Modell über OpenModelFromCallback nicht öffnen.');
   }
 
+  const tOpen = performance.now();
   const schemaName = ifcApi.GetModelSchema(modelID) || 'IFC4';
   const unitScale = detectUnitScale(modelID);
   const contextID = detectContextID(modelID);
@@ -1619,6 +1629,7 @@ async function loadModel(id, file) {
     try { processFlatMesh(fm); }
     finally { if (typeof fm.delete === 'function') fm.delete(); }
   };
+  const tPrep = performance.now();
   for (const [t, c] of typeList) {
     const tn = String(ifcApi.GetNameFromTypeCode(t) || t);
     currentTypeName = tn;
@@ -1639,7 +1650,8 @@ async function loadModel(id, file) {
     transfer.add(sm.indices.buffer);
   }
   geomCache.clear();
-  const result = { elements, schemaName, unitScale, contextID, diag, prodCount, streamErrs, streamErr0 };
+  const timings = { open: tOpen - tStart, prep: tPrep - tOpen, geom: performance.now() - tPrep };
+  const result = { timings, elements, schemaName, unitScale, contextID, diag, prodCount, streamErrs, streamErr0 };
   self.postMessage({ id, type: 'result', result }, [...transfer]);
 }
 
@@ -1726,36 +1738,45 @@ self.onmessage = async event => {
 
     const ifcWorkerSource = $('ifcWorkerSource').textContent;
     const ifcWorkerUrl = URL.createObjectURL(new Blob([ifcWorkerSource], { type: 'text/javascript' }));
-    const ifcWorker = new Worker(ifcWorkerUrl);
+    let ifcWorker = null;
     const ifcWorkerRequests = new Map();
     let nextIfcWorkerRequest = 0;
     let ifcWorkerError = null;
-    ifcWorker.onmessage = ({ data }) => {
-      const request = ifcWorkerRequests.get(data.id);
-      if (!request) return;
-      if (data.type === 'progress') {
-        request.onProgress?.(data.message);
-        return;
-      }
-      if (data.type === 'chunk') {
-        try {
-          if (!request.onChunk) throw new Error('IFC-Worker hat unerwartet einen Datenblock gesendet.');
-          request.onChunk(data.chunk);
-        } catch (error) {
-          ifcWorkerRequests.delete(data.id);
-          request.reject(error instanceof Error ? error : new Error(String(error)));
+    function startIfcWorker() {
+      ifcWorkerError = null;
+      ifcWorker = new Worker(ifcWorkerUrl);
+      ifcWorker.onmessage = ({ data }) => {
+        const request = ifcWorkerRequests.get(data.id);
+        if (!request) return;
+        if (data.type === 'progress') {
+          request.onProgress?.(data.message);
+          return;
         }
-        return;
-      }
-      ifcWorkerRequests.delete(data.id);
-      if (data.error) request.reject(new Error(data.error));
-      else request.resolve(data.result);
-    };
-    ifcWorker.onerror = event => {
-      ifcWorkerError = new Error(event.message || 'IFC-Worker fehlgeschlagen.');
-      for (const request of ifcWorkerRequests.values()) request.reject(ifcWorkerError);
+        if (data.type === 'chunk') {
+          try {
+            if (!request.onChunk) throw new Error('IFC-Worker hat unerwartet einen Datenblock gesendet.');
+            request.onChunk(data.chunk);
+          } catch (error) {
+            ifcWorkerRequests.delete(data.id);
+            request.reject(error instanceof Error ? error : new Error(String(error)));
+          }
+          return;
+        }
+        ifcWorkerRequests.delete(data.id);
+        if (data.error) request.reject(new Error(data.error));
+        else request.resolve(data.result);
+      };
+      ifcWorker.onerror = event => {
+        ifcWorkerError = new Error(event.message || 'IFC-Worker fehlgeschlagen.');
+        for (const request of ifcWorkerRequests.values()) request.reject(ifcWorkerError);
+        ifcWorkerRequests.clear();
+      };
+    }
+    function stopIfcWorker() {
+      ifcWorker?.terminate();
+      ifcWorker = null;
       ifcWorkerRequests.clear();
-    };
+    }
     function requestIfcWorker(command, payload = {}, onProgress, onChunk) {
       if (ifcWorkerError) return Promise.reject(ifcWorkerError);
       const id = ++nextIfcWorkerRequest;
@@ -1766,30 +1787,58 @@ self.onmessage = async event => {
       });
     }
 
+    let parseStats = null, analysisDetail = '';
     async function saveModelEntities(onProgress) {
-      if (!sourceFile) throw new Error('Keine Quelldatei für die STEP-Serialisierung verfügbar.');
+      let readMs = 0, parseMs = 0;
+      const file = sourceFile;
+      if (!file) throw new Error('Keine Quelldatei für die STEP-Serialisierung verfügbar.');
       const decoder = new TextDecoder();
       const parser = createStepEntityParser();
       let byteLength = 0;
       let lastProgress = 0;
       const chunkSize = 4 * 1024 * 1024;
       onProgress?.('STEP-Datei wird direkt aus der Quelldatei gelesen...');
-      for (let offset = 0; offset < sourceFile.size; offset += chunkSize) {
-        const chunk = new Uint8Array(await sourceFile.slice(offset, offset + chunkSize).arrayBuffer());
+      for (let offset = 0; offset < file.size; offset += chunkSize) {
+        if (file !== sourceFile) throw new Error('STEP-Parsen abgebrochen.');
+        let t = performance.now();
+        const chunk = new Uint8Array(await file.slice(offset, offset + chunkSize).arrayBuffer());
+        readMs += performance.now() - t;
         byteLength += chunk.byteLength;
+        t = performance.now();
         parser.push(decoder.decode(chunk, { stream: true }));
+        parseMs += performance.now() - t;
         if (byteLength - lastProgress >= 32 * 1024 * 1024) {
-          onProgress?.(`STEP-Datei wird gelesen: ${mb(byteLength)} / ${mb(sourceFile.size)} MB`);
+          onProgress?.(`STEP-Datei wird gelesen: ${mb(byteLength)} / ${mb(file.size)} MB`);
           lastProgress = byteLength;
           await tick();
         }
       }
       parser.push(decoder.decode());
-      return { ...parser.finish(), byteLength };
+      const result = { ...parser.finish(), byteLength };
+      parseStats = { readMs, parseMs };
+      return result;
     }
 
     let fileSize = 0;
     let sourceFile = null;
+    const BIG_LIMIT = 200 * 1048576;
+    let modeChoice = null;
+    let activeMode = null;
+    let stepCache = null;
+    function updateModeUI() {
+      const mode = activeMode || modeChoice;
+      for (const [id, m] of [['modeBig', 'big'], ['modeQuick', 'quick']]) {
+        $(id).classList.toggle('active', mode === m);
+        $(id).setAttribute('aria-pressed', String(mode === m));
+        $(id).setAttribute('aria-disabled', String(!!activeMode));
+      }
+      $('modeBig').parentElement.toggleAttribute('data-locked', !!activeMode);
+    }
+    for (const [id, m] of [['modeBig', 'big'], ['modeQuick', 'quick']]) $(id).addEventListener('click', () => {
+      if (activeMode) return;
+      modeChoice = modeChoice === m ? null : m;
+      updateModeUI();
+    });
     let fileName = 'model.ifc';
     let schemaName = 'IFC4';
     let unitScale = 1.0;
@@ -1989,11 +2038,10 @@ self.onmessage = async event => {
 
     async function init() {
       try {
+        startIfcWorker();
         await Promise.all([requestIfcWorker('init'), MeshoptSimplifier.ready]);
-        URL.revokeObjectURL(ifcWorkerUrl);
         ready = true;
       } catch (e) {
-        URL.revokeObjectURL(ifcWorkerUrl);
         setStatus('Fehler bei Initialisierung: ' + e.message);
       }
     }
@@ -2266,9 +2314,14 @@ self.onmessage = async event => {
       if (!ready) { setStatus('Initialisierung läuft, bitte kurz warten.'); return; }
       if (loading) return;
       loading = true;
+      activeMode = modeChoice || (file.size > BIG_LIMIT ? 'big' : 'quick');
+      modeChoice = null;
+      stepCache = null;
+      updateModeUI();
       analysisComplete = false;
       setCtx('stLoad');
-      $('flow').classList.add('locked');
+      $('flow').classList.add('locked', 'loading');
+      $('stTiming').hidden = true;
       dimAll();
       roundNo = 0; roundMult = 1; roundRemain = 0; updateRoundUI();
       $('prog').hidden = false;
@@ -2284,12 +2337,15 @@ self.onmessage = async event => {
         console.error(e);
         elements = [];
         sourceFile = null;
+        stepCache = null;
+        activeMode = null;
+        updateModeUI();
         setStatus('Fehler beim Laden: ' + (e.message || e));
         $('dropZone').classList.remove('loaded');
         $('dropZone').classList.add('pending');
         $('dropPrompt').hidden = false;
         $('fileInfo').hidden = true;
-      } finally { loading = false; fileInput.value = ''; $('prog').hidden = true; updateRoundUI(); }
+      } finally { loading = false; $('flow').classList.remove('loading'); fileInput.value = ''; $('prog').hidden = true; updateRoundUI(); }
     }
     async function loadFile0(file) {
       pickedItem = null; viewItem = null;
@@ -2315,14 +2371,30 @@ self.onmessage = async event => {
       lst(progressMessage);
       const progressTimer = setInterval(() => lst(progressMessage), 1000);
       let result;
+      const tm = [];
+      let tMark = performance.now();
+      const mark = (name, ms) => { const now = performance.now(); tm.push([name, ms ?? now - tMark]); tMark = now; };
+      $('stTiming').hidden = true;
+      // Quick: STEP parallel zum Worker parsen
+      const stepPromise = activeMode === 'quick' ? saveModelEntities() : null;
+      stepPromise?.catch(() => {});
       try {
+        if (!ifcWorker) { startIfcWorker(); await requestIfcWorker('init'); }
+        mark('Worker-Start');
         result = await requestIfcWorker('load', { file }, message => {
           progressMessage = message;
           lst(message);
         });
       } finally {
         clearInterval(progressTimer);
+        stopIfcWorker();
       }
+      const w = result.timings;
+      const transferMs = Math.max(0, performance.now() - tMark - w.open - w.prep - w.geom);
+      mark('IFC öffnen/parsen', w.open);
+      mark('Vorbereitung', w.prep);
+      mark('Geometrie', w.geom);
+      mark('Übergabe', transferMs);
       schemaName = result.schemaName;
       $('exportSchema').value = /^IFC4X3/i.test(schemaName) ? 'IFC4.3' : 'IFC4';
       unitScale = result.unitScale;
@@ -2336,6 +2408,7 @@ self.onmessage = async event => {
       updateStats();
       renderTable();
       update3DPreview(true);
+      mark('Tabelle/Vorschau');
 
       $('fileInfo').textContent = `${file.name} — ${(file.size / 1048576).toFixed(2)} MB — ${elements.length.toLocaleString('de-CH')} Elemente`;
       if ($('schemaMain')) $('schemaMain').innerHTML = `<span class="prev">${schemaName} / ${unitScale} m</span><span class="arrow">→</span><span class="next">${$('exportSchema').value || 'IFC4'}</span>`;
@@ -2346,15 +2419,22 @@ self.onmessage = async event => {
       setStatus(!elements.length ? 'Keine Geometrie-Meshes geladen.' + (streamErrs ? ' Fehler: ' + streamErr0 : '') : streamErrs ? `Fehler: ${streamErrs} Typ-Gruppen konnten nicht vollständig geladen werden (${streamErr0})` : '');
       if (elements.length) {
         try {
-          await analyzeFileSize();
+          await analyzeFileSize(stepPromise);
           $('sizeInfo').textContent = 'IFC-Typ-Anteile analysiert. Optimierung bereit.';
         } catch (e) {
           console.warn(e);
           $('sizeInfo').textContent = 'IFC geladen. Typ-Analyse fehlgeschlagen: ' + (e.message || e);
         }
+        mark(stepPromise ? 'STEP-Analyse (Rest)' : 'STEP-Analyse');
         lst('Geometrie-Analyse fertig');
         $('startAnalysisBtn').disabled = false;
       }
+      const sec = ms => (ms / 1000).toFixed(1) + ' s';
+      $('stTiming').textContent = `Ladezeit (${activeMode === 'quick' ? 'Quick' : 'Big'}): ` +
+        tm.map(([n, ms]) => `${n} ${sec(ms)}`).join(' · ') + ` · Total ${sec(tm.reduce((a, [, ms]) => a + ms, 0))}`;
+      if (analysisDetail) $('stTiming').textContent += ' | ' + analysisDetail;
+      $('stTiming').hidden = false;
+      console.log($('stTiming').textContent);
     }
 
     let analysisRunning = false, analysisComplete = false;
@@ -5627,6 +5707,7 @@ self.onmessage = async event => {
       const parseData = text => {
         let index = 0;
         let start = 0;
+        let nextQuote = -2; // gemerkt, sonst quadratische Laufzeit
         if (quotePending) {
           if (!text.length) return;
           quotePending = false;
@@ -5661,7 +5742,8 @@ self.onmessage = async event => {
             continue;
           }
 
-          const quote = text.indexOf("'", index);
+          if (nextQuote !== -1 && nextQuote < index) nextQuote = text.indexOf("'", index);
+          const quote = nextQuote;
           const semicolon = text.indexOf(';', index);
           if (quote >= 0 && (semicolon < 0 || quote < semicolon)) {
             inString = true;
@@ -6028,14 +6110,22 @@ self.onmessage = async event => {
       return `${mapInfo} | ${instGids.size} gemeinsame Geometrien, Kalibrierung OK (${instG.name})${dropped ? `, ${dropped} verworfen` : ''}`;
     }
 
-    async function analyzeFileSize() {
+    async function analyzeFileSize(pending) {
+      analysisDetail = '';
+      const am = [];
+      let t = performance.now();
+      const step = name => { const now = performance.now(); am.push(`${name} ${((now - t) / 1000).toFixed(1)} s`); t = now; };
       lst('Quelldatei wird gelesen und STEP blockweise geparst');
       await paint();
-      const { entities, byteLength } = await saveModelEntities(message => lst(message));
+      const parsed = await (pending || saveModelEntities(message => lst(message)));
+      const { entities, byteLength } = parsed;
+      if (activeMode === 'quick') stepCache = parsed;
       savedSize = byteLength;
+      step('Warten auf Parser');
       lst('Referenzen werden indiziert');
       await paint();
       const idx = buildRefIndex(entities);
+      step('Referenzindex');
       lst('Dateigrösse pro Typ wird berechnet');
       const byType = new Map();
       let typeEntityCount = 0;
@@ -6048,6 +6138,7 @@ self.onmessage = async event => {
           await tick();
         }
       }
+      step('Typ-Anteile');
       const repIds = new Map();
       let geoTotal = 0, n = 0;
       for (const el of elements) {
@@ -6077,12 +6168,17 @@ self.onmessage = async event => {
         el.estConv = isConvertible(el) && !el.isMapped ? estConvBytes(el) : null;
         if (++n % 500 === 0) { lst(`Element-Geometrie wird vermessen: ${n.toLocaleString('de-CH')} / ${elements.length.toLocaleString('de-CH')}`); await tick(); }
       }
+      step('Element-Vermessung');
       lst('Instanzen werden analysiert');
       await paint();
       let instMsg = '';
       try { instMsg = analyzeInstances(entities, idx); } catch (e) { console.warn(e); instMsg = 'Instanz-Analyse fehlgeschlagen'; }
       const totalTypeBytes = [...byType.values()].reduce((sum, bytes) => sum + bytes, 0);
       renderTypeSummary(byType, totalTypeBytes);
+      step('Instanzen');
+      const sec = ms => (ms / 1000).toFixed(1) + ' s';
+      analysisDetail = `STEP-Detail: Lesen ${sec(parseStats.readMs)} · Parsen ${sec(parseStats.parseMs)} · ${am.join(' · ')} · ` +
+        `${entities.size.toLocaleString('de-CH')} Entitäten · ${elements.length.toLocaleString('de-CH')} Elemente · ${mb(byteLength)} MB`;
     }
 
     function loopToCurve(lp, tol) {
@@ -6181,7 +6277,10 @@ self.onmessage = async event => {
     async function exportIfc() {
       setStatus('Quelldatei wird gelesen und STEP blockweise geparst...');
       await tick();
-      let { header, footer, entities, maxId } = await saveModelEntities(message => setStatus(message));
+      // Quick: Kopie, da der Export die Entities verändert
+      let { header, footer, entities, maxId } = stepCache
+        ? { ...stepCache, entities: new Map(Array.from(stepCache.entities, ([id, e]) => [id, { ...e }])) }
+        : await saveModelEntities(message => setStatus(message));
       setStatus('STEP-Daten werden optimiert...');
       await tick();
       let nextId = maxId + 1;
@@ -7022,7 +7121,7 @@ self.onmessage = async event => {
       'Name':'Name','Vorher':'Before','Nachher':'After','ID filtern':'Filter ID','IFC-Typ filtern':'Filter IFC type',
       'Geo-Typ filtern':'Filter geometry type','Ersatz filtern':'Filter replacement','Iteration filtern':'Filter iteration',
       'Name filtern':'Filter name','Dreiecke vorher filtern':'Filter triangles before','Ziel-Prozent filtern':'Filter target percentage',
-      'Dreiecke nachher filtern':'Filter triangles after','Hellmodus aktivieren':'Enable light mode','Dunkelmodus aktivieren':'Enable dark mode','Labor':'Lab',
+      'Dreiecke nachher filtern':'Filter triangles after','Hellmodus aktivieren':'Enable light mode','Dunkelmodus aktivieren':'Enable dark mode','Labor':'Lab','Grosse Dateien: RAM schonen':'Large files: save RAM','Kleine Dateien: schneller Export':'Small files: faster export','Modus':'Mode',
       'Box':'Box','Hohlbox':'Hollow box','Zylinder':'Cylinder','Hohlzylinder':'Hollow cylinder','Kegel':'Cone',
       'Extrusion':'Extrusion','Bogen':'Bend','Rotationskörper':'Revolved solid','Brep → TriangulatedFaceSet':'Brep → TriangulatedFaceSet'
     };
@@ -7067,7 +7166,7 @@ self.onmessage = async event => {
       const action = next === 'de' ? (theme === 'light' ? 'Hellmodus' : 'Dunkelmodus') : (theme === 'light' ? 'Enable light mode' : 'Enable dark mode');
       const toggle = document.getElementById('themeToggle');
       toggle.title = action; toggle.setAttribute('aria-label', action);
-      document.querySelector('.language-toggle').setAttribute('aria-label', next === 'de' ? 'Sprache' : 'Language');
+      document.querySelector('.language-toggle:not(.mode-toggle)').setAttribute('aria-label', next === 'de' ? 'Sprache' : 'Language');
     }
     function initLanguageControls() {
       const controls = document.querySelector('.header-controls');
