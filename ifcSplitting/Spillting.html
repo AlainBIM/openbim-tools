@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>IFC Splitting</title>
+<style>
+:root{--bg:#f6f7f9;--card:#fff;--fg:#1c2230;--muted:#667085;--line:#d9dde5;--acc:#2563eb;--bad:#c0262d;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--bg:#0f1420;--card:#171d2b;--fg:#e6e9f0;--muted:#93a0b8;--line:#2a3347;--acc:#5b8cff;--bad:#ff7b80;color-scheme:dark}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 system-ui,sans-serif}
+main{max-width:760px;margin:0 auto;padding:20px 16px}
+h1{font-size:20px;margin:0 0 14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;margin-bottom:12px}
+.card h2{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:0 0 10px}
+#drop{border:2px dashed var(--line);border-radius:10px;padding:22px;text-align:center;cursor:pointer;color:var(--muted)}
+#drop.on,#drop:hover{border-color:var(--acc);color:var(--fg)}
+.opts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.opts label{border:1px solid var(--line);border-radius:8px;padding:8px 10px;cursor:pointer;display:block}
+.opts label:has(input:checked){border-color:var(--acc);background:color-mix(in srgb,var(--acc) 12%,transparent)}
+.opts small{display:block;color:var(--muted);font-size:12px}
+.row{display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap}
+input[type=text],input[type=number],select{background:var(--bg);color:var(--fg);border:1px solid var(--line);border-radius:6px;padding:7px 9px;font:inherit}
+input[type=text]{flex:1;min-width:200px}
+button{font:inherit;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:8px;padding:9px 16px;cursor:pointer}
+button.primary{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+button:disabled{opacity:.45;cursor:default}
+code{background:var(--bg);padding:1px 5px;border-radius:4px}
+.hint{color:var(--muted);font-size:12px;margin-top:6px}
+#status{font-weight:500;min-height:20px}#status.err{color:var(--bad)}
+progress{width:100%;height:8px;margin-top:8px}
+#res a{display:block;padding:3px 0;color:var(--acc);text-decoration:none}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>IFC Splitting</h1>
+<div class="card"><h2>1 · Datei</h2>
+  <div id="drop">IFC-Datei hier ablegen oder klicken <span id="fi"></span></div>
+  <input type="file" id="file" accept=".ifc" hidden>
+  <div class="hint">Die Datei wird blockweise im Hintergrund gelesen (Web Worker, ohne web-ifc): geeignet für Dateien &gt; 1 GB. Sie verlässt den Browser nicht.</div>
+</div>
+<div class="card"><h2>2 · Aufteilen nach</h2>
+  <div class="opts" id="crit">
+    <label><input type="radio" name="c" value="site"> Site<small>je IfcSite eine Datei</small></label>
+    <label><input type="radio" name="c" value="building"> Gebäude<small>je IfcBuilding</small></label>
+    <label><input type="radio" name="c" value="storey" checked> Stockwerk<small>je IfcBuildingStorey</small></label>
+    <label><input type="radio" name="c" value="class"> IFC-Klasse<small>je Klasse (z. B. IfcWall)</small></label>
+    <label><input type="radio" name="c" value="count"> Anzahl Elemente<small>Blöcke gleicher Grösse</small></label>
+  </div>
+  <div class="row" id="rcls" hidden><span>Klassen:</span><input type="text" id="classes" placeholder="leer = alle Klassen · sonst z. B. IfcWall, IfcPipeSegment"></div>
+  <div class="row" id="rn" hidden><span>Elemente pro Datei:</span><input type="number" id="n" value="15000" min="1" step="1000"></div>
+  <div class="hint" id="chint">Die räumliche Struktur (Projekt, Site, Gebäude, Stockwerk) bleibt in jeder Datei erhalten. Nicht mehr benötigte Geometrie, Property-Sets und Stile werden entfernt.</div>
+</div>
+<div class="card"><h2>3 · Namenskonvention</h2>
+  <div class="row" style="margin-top:0"><select id="pre"></select><input type="text" id="pat" spellcheck="false"></div>
+  <div class="hint">Platzhalter: <code>{datei}</code> <code>{ziel}</code> <code>{site}</code> <code>{site_k}</code> <code>{geb}</code> <code>{geb_k}</code> <code>{stock}</code> <code>{klasse}</code> <code>{nr}</code> · <code>_k</code> = Kürzel vor « : » · Doppelte Namen werden nummeriert.</div>
+  <div class="hint" id="ex"></div>
+</div>
+<div class="card">
+  <div class="row" style="margin-top:0"><button class="primary" id="go" disabled>IFC splitten</button><button id="stop" hidden>Abbrechen</button><label><input type="checkbox" id="auto" checked> automatisch herunterladen</label></div>
+  <div id="status" style="margin-top:10px"></div><progress id="pg" max="1" value="0" hidden></progress></div>
+  <div id="res" style="margin-top:8px"></div>
+</div>
+</main>
+<script id="wk" type="text/plain">
+const setStatus = (m, p) => postMessage({ t: "s", m, p });
+const enc8 = s => { const o = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) o[i] = s.charCodeAt(i) & 255; return o; };
+async function scanStep(file, fn, label, p0, p1) {
+  const dec = new TextDecoder("latin1"), CH = 8 << 20; let carry = "";
+  for (let o = 0; o < file.size; o += CH) {
+    const t = carry + dec.decode(await file.slice(o, o + CH).arrayBuffer());
+    let st = 0, p = 0, q = 0, nq = t.indexOf("'"); if (nq < 0) nq = Infinity;
+    for (;;) {
+      const e = t.indexOf(";", p); if (e < 0) break;
+      while (nq < e) { q++; nq = t.indexOf("'", nq + 1); if (nq < 0) nq = Infinity; }
+      if (q & 1) { p = e + 1; continue; }
+      fn(t.slice(st, e + 1).trim()); st = p = e + 1; q = 0;
+    }
+    carry = t.slice(st);
+    const f = Math.min(o + CH, file.size) / file.size;
+    setStatus(`${label}: ${(f * file.size / 1048576) | 0} / ${(file.size / 1048576) | 0} MB`, p0 + (p1 - p0) * f);
+  }
+  if (carry.trim()) fn(carry.trim());
+}
+function bigArgs(s) {
+  const out = []; let d = 0, st = s.indexOf("(") + 1, q = false;
+  for (let i = st - 1; i < s.length; i++) {
+    const c = s[i];
+    if (q) { if (c === "'") q = false; continue; }
+    if (c === "'") q = true; else if (c === "(") d++;
+    else if (c === ")") { if (--d === 0) { out.push(s.slice(st, i).trim()); break; } }
+    else if (c === "," && d === 1) { out.push(s.slice(st, i).trim()); st = i + 1; }
+  }
+  return out;
+}
+async function run(file, o) {
+  const INV = ["IFCSTYLEDITEM", "IFCMATERIALDEFINITIONREPRESENTATION", "IFCSTYLEDREPRESENTATION"], LAY = ["IFCPRESENTATIONLAYERASSIGNMENT", "IFCPRESENTATIONLAYERWITHSTYLE"], ROOTS = new Set(["", "IFCPROJECT", "IFCMAPCONVERSION", "IFCPROJECTEDCRS", ...INV, ...LAY]);
+  const tmap = new Map(), tnames = [""], tfl = [0];
+  const tid = n => { let i = tmap.get(n); if (!i) { i = tnames.length; tnames.push(n); tmap.set(n, i); tfl[i] = (n.startsWith("IFCREL") ? 1 : 0) | (ROOTS.has(n) ? 2 : 0) | (n === "IFCSTYLEDITEM" ? 4 : 0) | (LAY.includes(n) ? 8 : 0) | (INV.includes(n) ? 16 : 0); } return i; };
+  const mkPool = () => ({ a: new Int32Array(1 << 22), n: 0, push(v) { if (this.n === this.a.length) { const b = new Int32Array(this.n * 2); b.set(this.a); this.a = b; } this.a[this.n++] = v; } });
+  const P = mkPool(), R = mkPool();
+  let cap = 1 << 22, typ = new Uint16Array(cap), rs = new Int32Array(cap), rl = new Int32Array(cap);
+  const grow = id => { if (id < cap) return; let n = cap; while (n <= id) n *= 2; const g = (a, T) => { const b = new T(n); b.set(a); return b; }; typ = g(typ, Uint16Array); rs = g(rs, Int32Array); rl = g(rl, Int32Array); cap = n; };
+  const nodes = new Map(), agg = new Map(), cont = new Map(), voids = new Map(), relIds = [], relS = [], invLay = [];
+  const add = (m, k, ids) => { let l = m.get(k); if (!l) m.set(k, l = []); for (const x of ids) l.push(x); };
+  const refsOf = a => [...(a || "").matchAll(/#(\d+)/g)].map(x => +x[1]);
+  await scanStep(file, s => {
+    if (s.charCodeAt(0) !== 35) return;
+    const m = /^#(\d+)\s*=\s*([A-Za-z0-9_]*)/.exec(s); if (!m) return;
+    const id = +m[1], t = m[2].toUpperCase(), ti = tid(t); grow(id); typ[id] = ti;
+    const body = s.includes("'") ? s.replace(/'(?:[^']|'')*'/g, "''") : s;
+    rs[id] = P.n; let first = true, n = 0;
+    for (const x of body.matchAll(/#(\d+)/g)) { if (first) { first = false; continue; } P.push(+x[1]); n++; }
+    rl[id] = n;
+    if (tfl[ti] & 24) invLay.push(id);
+    if (tfl[ti] & 1) {
+      relIds.push(id); relS.push(R.n);
+      const a = bigArgs(body);
+      for (const x of a) { if (x[0] === "(") { const r = refsOf(x); if (r.length) { R.push(-r.length); for (const v of r) R.push(v); } } else if (/^#\d+$/.test(x)) R.push(+x.slice(1)); }
+      R.push(0);
+      if (t === "IFCRELAGGREGATES") add(agg, refsOf(a[4])[0], refsOf(a[5]));
+      else if (t === "IFCRELCONTAINEDINSPATIALSTRUCTURE") add(cont, refsOf(a[5])[0], refsOf(a[4]));
+      else if (t === "IFCRELVOIDSELEMENT") add(voids, refsOf(a[4])[0], refsOf(a[5]));
+    } else if (t === "IFCSITE" || t === "IFCBUILDING" || t === "IFCBUILDINGSTOREY" || t === "IFCPROJECT")
+      nodes.set(id, { id, t, name: (bigArgs(s)[2] || "").replace(/^'|'$/g, "").replace(/''/g, "'"), parent: null, children: [] });
+  }, "Analysiere", 0, 0.1);
+  for (const [r, ids] of agg) { const p = nodes.get(r); if (p) for (const c of ids) { const n = nodes.get(c); if (n) { n.parent = r; p.children.push(n); } } }
+  setStatus("Baue Index …", 0.1);
+  const inb = new Int32Array(cap);
+  for (let id = 1; id < cap; id++) if (typ[id]) { const f = tfl[typ[id]]; if (f & 8) continue; for (let k = rs[id] + (f & 4 ? 1 : 0), e = rs[id] + rl[id]; k < e; k++) inb[P.a[k]]++; }
+  const T = [], NODE = { site: "IFCSITE", building: "IFCBUILDING", storey: "IFCBUILDINGSTOREY" };
+  let tops = [];
+  if (NODE[o.crit]) { for (const n of nodes.values()) if (n.t === NODE[o.crit]) T.push({ kind: "node", n, ziel: n.name }); }
+  else {
+    const seen = new Set(), pushT = id => { if (!seen.has(id) && !nodes.has(id)) { seen.add(id); tops.push(id); } };
+    for (const l of cont.values()) for (const e of l) pushT(e);
+    for (const [k, l] of agg) if (nodes.has(k)) for (const c of l) pushT(c);
+    if (o.crit === "class") {
+      const cnt = new Map(); for (const id of tops) { const c = tnames[typ[id]]; cnt.set(c, (cnt.get(c) || 0) + 1); }
+      const want = (o.classes || "").toUpperCase().split(/[,;\s]+/).filter(Boolean), list = want.length ? want.filter(c => cnt.has(c)) : [...cnt.keys()].sort();
+      for (const c of list) T.push({ kind: "class", cls: c, ziel: c });
+    } else {
+      const N = Math.max(1, o.n | 0 || 15000);
+      for (let a = 0, i = 1; a < tops.length; a += N, i++) T.push({ kind: "count", from: a, to: a + N, ziel: "Teil" + String(i).padStart(3, "0") });
+    }
+  }
+  if (!T.length) throw new Error("Keine passenden Elemente/Strukturen für dieses Kriterium gefunden.");
+  const pre = s => { const x = s.split(" : "); return (x.length > 1 ? x[0] : s).trim(); }, used = new Set(); let done = 0;
+  for (const [i, Tg] of T.entries()) {
+    const c = { datei: o.datei, ziel: Tg.ziel || "", nr: String(i + 1).padStart(3, "0"), klasse: Tg.cls || "", site: "", geb: "", stock: "" };
+    if (Tg.n) for (let n = Tg.n; n; n = n.parent != null ? nodes.get(n.parent) : null) { if (n.t === "IFCSITE") c.site = n.name; else if (n.t === "IFCBUILDING") c.geb = n.name; else if (n.t === "IFCBUILDINGSTOREY") c.stock = n.name; }
+    c.site_k = pre(c.site); c.geb_k = pre(c.geb);
+    let base = o.pattern.replace(/\{(\w+)\}/g, (_, k) => c[k] ?? "").replace(/\.ifc$/i, "").replace(/[\\/:*?"<>|\s]+/g, "_").replace(/_+/g, "_").replace(/^_|_$/g, "") || ("Teil_" + c.nr);
+    let nm = base, c2 = 2; while (used.has(nm)) nm = base + "_" + c2++; used.add(nm);
+    const p0 = 0.1 + 0.9 * i / T.length, p1 = 0.1 + 0.9 * (i + 1) / T.length, lab = `${i + 1} / ${T.length}: ${nm}.ifc`;
+    setStatus(lab + " – bereinige …", p0);
+    const xmask = new Uint8Array(cap), removed = new Uint8Array(cap), i2 = inb.slice(), xl = [], stack = [];
+    const addEl = id => { if (xmask[id]) return; xmask[id] = 1; xl.push(id); for (const x of voids.get(id) || []) addEl(x); for (const x of agg.get(id) || []) addEl(x); for (const x of cont.get(id) || []) addEl(x); };
+    if (Tg.kind === "node") {
+      const keep = new Set(); for (let n = Tg.n; n; n = n.parent != null ? nodes.get(n.parent) : null) keep.add(n.id);
+      const sub = n => { keep.add(n.id); n.children.forEach(sub); }; sub(Tg.n);
+      for (const n of nodes.values()) if (!keep.has(n.id)) { if (!xmask[n.id]) { xmask[n.id] = 1; xl.push(n.id); } for (const e of cont.get(n.id) || []) addEl(e); for (const x of agg.get(n.id) || []) if (!nodes.has(x)) addEl(x); }
+    } else for (let k = 0; k < tops.length; k++) { const id = tops[k]; if (Tg.kind === "class" ? tnames[typ[id]] !== Tg.cls : (k < Tg.from || k >= Tg.to)) addEl(id); }
+    const rm = id => { if (id >= cap || removed[id] || !typ[id]) return; removed[id] = 1; stack.push(id); };
+    const drain = () => { while (stack.length) { const id = stack.pop(), f = tfl[typ[id]]; if (f & 8) continue; for (let k = rs[id] + (f & 4 ? 1 : 0), e = rs[id] + rl[id]; k < e; k++) { const x = P.a[k]; if (x < cap && --i2[x] === 0 && typ[x] && !(tfl[typ[x]] & 3)) rm(x); } } };
+    xl.forEach(rm);
+    for (let id = 1; id < cap; id++) if (typ[id] && !removed[id] && i2[id] === 0 && !(tfl[typ[id]] & 3)) rm(id);
+    const relMod = new Set();
+    for (let j = 0; j < relIds.length; j++) {
+      const id = relIds[j]; if (removed[id]) continue;
+      let k = relS[j], drop = false, mod = false;
+      for (;;) { const v = R.a[k++]; if (v === 0) break; if (v < 0) { let n = 0; for (let q = 0; q < -v; q++) if (xmask[R.a[k + q]]) n++; k += -v; if (n) { mod = true; if (n === -v) drop = true; } } else if (xmask[v]) drop = true; }
+      if (drop) rm(id); else if (mod) relMod.add(id);
+    }
+    for (let ch = true; ch;) {
+      ch = false; drain();
+      for (const id of invLay) {
+        if (removed[id]) continue; let dead = 0;
+        for (let k = rs[id], e = rs[id] + rl[id]; k < e; k++) { const r = P.a[k]; if (r >= cap || !typ[r] || removed[r]) dead++; }
+        if (!dead) continue;
+        if (tfl[typ[id]] & 8) { if (dead === rl[id]) { rm(id); ch = true; } } else { rm(id); ch = true; }
+      }
+    }
+    const filterRel = s => { const a = bigArgs(s); return s.slice(0, s.indexOf("(") + 1) + a.map(x => /^\(\s*#\d+(\s*,\s*#\d+)*\s*\)$/.test(x) ? "(" + x.match(/#\d+/g).filter(r => !xmask[+r.slice(1)]).join(",") + ")" : x).join(",") + ");"; };
+    const strip = s => { let t = s; for (const r of new Set([...s.matchAll(/#(\d+)/g)].slice(1).map(x => +x[1]))) if (r >= cap || !typ[r] || removed[r]) t = t.replace(new RegExp("#" + r + "(?!\\d),?"), ""); return t.replace(/,\s*\)/g, ")"); };
+    let acc = new Blob([]), parts = [], buf = [], bl = 0;
+    await scanStep(file, s => {
+      if (s.charCodeAt(0) === 35) { const m = /^#(\d+)/.exec(s); if (m) { const id = +m[1]; if (removed[id]) return; if (relMod.has(id)) s = filterRel(s); else if (tfl[typ[id]] & 8) s = strip(s); } }
+      buf.push(s, "\n"); bl += s.length;
+      if (bl > 8e6) { parts.push(enc8(buf.join(""))); buf = []; bl = 0; if (parts.length >= 16) { acc = new Blob([acc, ...parts]); parts = []; } }
+    }, lab, p0, p1);
+    parts.push(enc8(buf.join("")));
+    postMessage({ t: "d", b: new Blob([acc, ...parts]), n: nm + ".ifc" }); done++;
+  }
+  setStatus(`Fertig: ${done} IFC-Datei(en).`, 1);
+}
+onmessage = async e => { try { await run(e.data.f, e.data.o); postMessage({ t: "end" }); } catch (x) { postMessage({ t: "err", m: x.message }); } };
+
+</script>
+<script>
+const $ = id => document.getElementById(id);
+const PRE = [
+  ["Original + Ziel  ·  Datei_EG", "{datei}_{ziel}"],
+  ["Kürzel Gebäude (KAN-ENT_ERZ)", "{site_k}{geb_k}_KAN-ENT_ERZ"],
+  ["Gebäude + Stockwerk", "{geb_k}_{stock}"],
+  ["Original + Nummer", "{datei}_{nr}"],
+  ["Klasse + Original", "{klasse}_{datei}"],
+  ["Eigenes Muster", ""]
+];
+const DEF = { site: 0, building: 1, storey: 2, class: 4, count: 3 };
+let file = null, worker = null, cur = "storey", queue = Promise.resolve();
+PRE.forEach((p, i) => $("pre").add(new Option(p[0], i)));
+const crit = () => document.querySelector('input[name=c]:checked').value;
+function ex() {
+  const c = { datei: file ? file.name.replace(/\.ifc$/i, "") : "Modell", ziel: "EG", site: "Q1 : Quartier", site_k: "Q1", geb: "12 : Hauptstr.", geb_k: "12", stock: "EG", klasse: "IFCWALL", nr: "001" };
+  $("ex").textContent = "Beispiel: " + ($("pat").value.replace(/\{(\w+)\}/g, (_, k) => c[k] ?? "").replace(/[\\/:*?"<>|\s]+/g, "_").replace(/_+/g, "_").replace(/^_|_$/g, "") || "Teil_001") + ".ifc";
+}
+function setCrit() {
+  const k = crit(); $("rcls").hidden = k !== "class"; $("rn").hidden = k !== "count";
+  if (k !== cur) { cur = k; $("pre").value = DEF[k]; $("pat").value = PRE[DEF[k]][1]; }
+  ex();
+}
+document.querySelectorAll('input[name=c]').forEach(r => r.onchange = setCrit);
+$("pre").onchange = () => { const p = PRE[$("pre").value][1]; if (p) $("pat").value = p; ex(); };
+$("pat").oninput = () => { $("pre").value = PRE.findIndex(p => p[1] === $("pat").value); if ($("pre").value === "-1") $("pre").value = PRE.length - 1; ex(); };
+$("pre").value = DEF.storey; $("pat").value = PRE[DEF.storey][1]; ex();
+function pick(f) { if (!f) return; file = f; $("fi").textContent = `· ${f.name} (${(f.size / 1048576).toFixed(0)} MB)`; $("go").disabled = false; ex(); }
+$("drop").onclick = () => $("file").click();
+$("file").onchange = e => pick(e.target.files[0]);
+$("drop").ondragover = e => { e.preventDefault(); $("drop").classList.add("on"); };
+$("drop").ondragleave = () => $("drop").classList.remove("on");
+$("drop").ondrop = e => { e.preventDefault(); $("drop").classList.remove("on"); pick(e.dataTransfer.files[0]); };
+const st = (m, err, p) => { $("status").textContent = m; $("status").className = err ? "err" : ""; if (p != null) { $("pg").hidden = false; $("pg").value = p; } };
+function dl(a) { queue = queue.then(() => { a.click(); return new Promise(r => setTimeout(r, 700)); }); }
+function end() { if (worker) { worker.terminate(); worker = null; } $("go").disabled = false; $("stop").hidden = true; }
+$("stop").onclick = () => { end(); st("Abgebrochen."); };
+$("go").onclick = () => {
+  if (!file) return;
+  $("res").innerHTML = ""; $("go").disabled = true; $("stop").hidden = false; st("Starte Worker …", false, 0);
+  const url = URL.createObjectURL(new Blob([$("wk").textContent], { type: "text/javascript" }));
+  worker = new Worker(url); URL.revokeObjectURL(url);
+  worker.onmessage = ({ data: d }) => {
+    if (d.t === "s") st(d.m, false, d.p);
+    else if (d.t === "d") {
+      const a = document.createElement("a"); a.href = URL.createObjectURL(d.b); a.download = d.n;
+      a.textContent = `⬇ ${d.n} (${(d.b.size / 1048576).toFixed(1)} MB)`; $("res").append(a);
+      if ($("auto").checked) dl(a);
+    } else if (d.t === "err") { st("Fehler: " + d.m, true); end(); }
+    else end();
+  };
+  worker.onerror = e => { st("Worker-Fehler: " + (e.message || "unbekannt (evtl. zu wenig Speicher)"), true); end(); };
+  worker.postMessage({ f: file, o: { crit: crit(), classes: $("classes").value, n: +$("n").value, pattern: $("pat").value || "{datei}_{ziel}", datei: file.name.replace(/\.ifc$/i, "") } });
+};
+</script>
+</body>
+</html>
