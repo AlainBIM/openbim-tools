@@ -29,6 +29,19 @@ code{background:var(--bg);padding:1px 5px;border-radius:4px}
 #status{font-weight:500;min-height:20px}#status.err{color:var(--bad)}
 progress{width:100%;height:8px;margin-top:8px}
 #res a{display:block;padding:3px 0;color:var(--acc);text-decoration:none}
+.zone,.pal{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.zone{border:2px dashed var(--line);border-radius:10px;padding:10px;min-height:58px}.zone.on{border-color:var(--acc)}
+.chip{display:inline-flex;align-items:center;gap:6px;padding:6px 10px;border-radius:8px;border:1px solid var(--acc);background:color-mix(in srgb,var(--acc) 12%,var(--card));cursor:grab;user-select:none;-webkit-user-select:none;touch-action:none;font:inherit;color:var(--fg)}
+.pal .chip{border-color:var(--line);background:var(--card)}
+.chip input[type=text]{min-width:0;width:110px;flex:none;padding:1px 6px}
+.chip button{border:0;background:none;padding:0 2px;color:var(--muted);line-height:1}
+.chip.drag{opacity:.35}.ghost{position:fixed;pointer-events:none;z-index:9;opacity:.9}
+.mark{width:3px;height:30px;background:var(--acc);border-radius:2px}
+.sp{color:var(--muted);font-weight:700;white-space:pre}
+.seg button{padding:5px 12px}.seg button.sel{border-color:var(--acc);background:color-mix(in srgb,var(--acc) 18%,transparent)}
+#ex{font-size:13px;word-break:break-all}
+#tree details{margin-top:6px}#tree summary{cursor:pointer;font-weight:600}#tree ul{margin:4px 0;padding-left:22px;max-height:180px;overflow:auto}
+#prev{margin-top:10px}#prev summary{cursor:pointer;font-weight:600}#prev ul{margin:4px 0;padding-left:22px;max-height:240px;overflow:auto;word-break:break-all}
 [hidden]{display:none!important}
 </style>
 </head>
@@ -45,6 +58,7 @@ progress{width:100%;height:8px;margin-top:8px}
     <label><input type="radio" name="c" value="site"> Site<small>je IfcSite eine Datei</small></label>
     <label><input type="radio" name="c" value="building"> Gebäude<small>je IfcBuilding</small></label>
     <label><input type="radio" name="c" value="storey" checked> Stockwerk<small>je IfcBuildingStorey</small></label>
+    <label><input type="radio" name="c" value="system"> System<small>je IfcSystem</small></label>
     <label><input type="radio" name="c" value="class"> IFC-Klasse<small>je Klasse (z. B. IfcWall)</small></label>
     <label><input type="radio" name="c" value="count"> Anzahl Elemente<small>Blöcke gleicher Grösse</small></label>
   </div>
@@ -52,14 +66,21 @@ progress{width:100%;height:8px;margin-top:8px}
   <div class="row" id="rn" hidden><span>Elemente pro Datei:</span><input type="number" id="n" value="15000" min="1" step="1000"></div>
   <div class="hint" id="chint">Die räumliche Struktur (Projekt, Site, Gebäude, Stockwerk) bleibt in jeder Datei erhalten. Nicht mehr benötigte Geometrie, Property-Sets und Stile werden entfernt.</div>
 </div>
-<div class="card"><h2>3 · Namenskonvention</h2>
-  <div class="row" style="margin-top:0"><select id="pre"></select><input type="text" id="pat" spellcheck="false"></div>
-  <div class="hint">Platzhalter: <code>{datei}</code> <code>{ziel}</code> <code>{site}</code> <code>{site_k}</code> <code>{geb}</code> <code>{geb_k}</code> <code>{stock}</code> <code>{klasse}</code> <code>{nr}</code> · <code>_k</code> = Kürzel vor « : » · Doppelte Namen werden nummeriert.</div>
-  <div class="hint" id="ex"></div>
+<div class="card"><h2>3 · Strukturen</h2>
+  <div id="sst" class="hint" style="margin-top:0">Wird beim Öffnen einer Datei analysiert.</div><progress id="spg" max="1" value="0" hidden></progress>
+  <div id="tree"></div>
+</div>
+<div class="card"><h2>4 · Namenskonvention</h2>
+  <div class="zone" id="zone"></div>
+  <div class="hint">Bausteine anklicken (anfügen) oder hineinziehen · zum Sortieren schieben · zum Entfernen × oder hinausziehen</div>
+  <div class="row pal" id="pal"></div>
+  <div class="row seg" id="seg"><span>Trennzeichen:</span></div>
+  <div class="row"><code id="ex"></code><button id="std" style="margin-left:auto;padding:5px 12px">↺ Standard</button></div>
 </div>
 <div class="card">
   <div class="row" style="margin-top:0"><button class="primary" id="go" disabled>IFC splitten</button><button id="stop" hidden>Abbrechen</button><label><input type="checkbox" id="auto" checked> automatisch herunterladen</label></div>
-  <div id="status" style="margin-top:10px"></div><progress id="pg" max="1" value="0" hidden></progress></div>
+  <details id="prev" open hidden><summary></summary><ul></ul></details>
+  <div id="status" style="margin-top:10px"></div><progress id="pg" max="1" value="0" hidden></progress>
   <div id="res" style="margin-top:8px"></div>
 </div>
 </main>
@@ -94,6 +115,44 @@ function bigArgs(s) {
   }
   return out;
 }
+const SYS = ["IFCSYSTEM", "IFCDISTRIBUTIONSYSTEM", "IFCDISTRIBUTIONCIRCUIT", "IFCBUILDINGSYSTEM", "IFCBUILTSYSTEM", "IFCELECTRICALCIRCUIT", "IFCSTRUCTURALANALYSISMODEL"];
+function ifcText(v) {
+  v = (v || "").trim(); if (v === "$") return "";
+  v = v.replace(/^'|'$/g, "").replace(/''/g, "'");
+  try { v = new TextDecoder("utf-8", { fatal: true }).decode(enc8(v)); } catch {}
+  const hex = (h, n) => h.match(new RegExp(`.{${n}}`, "g")).map(x => String.fromCodePoint(parseInt(x, 16))).join("");
+  return v.replace(/\\X2\\((?:[0-9A-F]{4})+)\\X0\\/g, (_, h) => hex(h, 4)).replace(/\\X4\\((?:[0-9A-F]{8})+)\\X0\\/g, (_, h) => hex(h, 8))
+    .replace(/\\X\\([0-9A-F]{2})/g, (_, h) => hex(h, 2)).replace(/\\S\\(.)/g, (_, c) => String.fromCharCode(c.charCodeAt(0) + 128)).replace(/\\\\/g, "\\");
+}
+function stmtEnd(t, from) { let q = false; for (let i = from; i < t.length; i++) { const c = t[i]; if (c === "'") q = !q; else if (c === ";" && !q) return i; } return -1; }
+async function analyse(file) {
+  const types = ["IFCSITE", "IFCBUILDING", "IFCBUILDINGSTOREY", "IFCFACILITY", "IFCBRIDGE", "IFCROAD", "IFCRAILWAY", "IFCMARINEFACILITY", "IFCZONE", ...SYS, "IFCRELAGGREGATES", "IFCRELASSIGNSTOGROUP", "IFCRELASSIGNSTOGROUPBYFACTOR"];
+  const agg = new Map(), grp = new Map(), ids = v => ((v || "").match(/\d+/g) || []), re = new RegExp(`#(\\d+)\\s*=\\s*(${types.join("|")})\\s*\\(`, "g"), found = new Map();
+  const dec = new TextDecoder("latin1"), CH = 8 << 20; let carry = "";
+  for (let o = 0; o < file.size; o += CH) {
+    const t = carry + dec.decode(await file.slice(o, o + CH).arrayBuffer());
+    let keep = Math.max(0, t.length - 200), m; re.lastIndex = 0;
+    while ((m = re.exec(t))) {
+      const end = stmtEnd(t, re.lastIndex);
+      if (end < 0) { keep = m.index; break; }
+      const a = bigArgs(t.slice(m.index, end + 1));
+      if (m[2] === "IFCRELAGGREGATES") agg.set(m[1], [ids(a[4])[0], ids(a[5])]);
+      else if (m[2].startsWith("IFCRELASSIGNSTOGROUP")) grp.set(m[1], [ids(a[6])[0], ids(a[4])]);
+      else found.set(m[1], { id: m[1], t: m[2], name: ifcText(a[2]) });
+      re.lastIndex = end + 1; keep = Math.max(keep, end + 1);
+    }
+    carry = t.slice(keep);
+    const f = Math.min(o + CH, file.size) / file.size;
+    setStatus(`Analysiere … ${Math.round(f * 100)} %`, f);
+  }
+  for (const [p, c] of agg.values()) if (found.has(p)) for (const x of c) { const n = found.get(x); if (n) n.par = p; }
+  const mem = new Map(); for (const [g, l] of grp.values()) mem.set(g, [...(mem.get(g) || []), ...l]);
+  for (const x of found.values()) if (SYS.includes(x.t)) {
+    const seen = new Set(), walk = g => { for (const y of mem.get(g) || []) if (!seen.has(y)) { seen.add(y); walk(y); } }; walk(x.id);
+    x.sys = true; x.full = [...seen].some(y => !SYS.includes(found.get(y)?.t));
+  }
+  postMessage({ t: "tree", l: [...found.values()] });
+}
 async function run(file, o) {
   const INV = ["IFCSTYLEDITEM", "IFCMATERIALDEFINITIONREPRESENTATION", "IFCSTYLEDREPRESENTATION"], LAY = ["IFCPRESENTATIONLAYERASSIGNMENT", "IFCPRESENTATIONLAYERWITHSTYLE"], ROOTS = new Set(["", "IFCPROJECT", "IFCMAPCONVERSION", "IFCPROJECTEDCRS", ...INV, ...LAY]);
   const tmap = new Map(), tnames = [""], tfl = [0];
@@ -102,7 +161,7 @@ async function run(file, o) {
   const P = mkPool(), R = mkPool();
   let cap = 1 << 22, typ = new Uint16Array(cap), rs = new Int32Array(cap), rl = new Int32Array(cap);
   const grow = id => { if (id < cap) return; let n = cap; while (n <= id) n *= 2; const g = (a, T) => { const b = new T(n); b.set(a); return b; }; typ = g(typ, Uint16Array); rs = g(rs, Int32Array); rl = g(rl, Int32Array); cap = n; };
-  const nodes = new Map(), agg = new Map(), cont = new Map(), voids = new Map(), relIds = [], relS = [], invLay = [];
+  const nodes = new Map(), agg = new Map(), cont = new Map(), voids = new Map(), relIds = [], relS = [], invLay = [], grp = new Map(), nests = new Map(), sys = new Map();
   const add = (m, k, ids) => { let l = m.get(k); if (!l) m.set(k, l = []); for (const x of ids) l.push(x); };
   const refsOf = a => [...(a || "").matchAll(/#(\d+)/g)].map(x => +x[1]);
   await scanStep(file, s => {
@@ -122,8 +181,12 @@ async function run(file, o) {
       if (t === "IFCRELAGGREGATES") add(agg, refsOf(a[4])[0], refsOf(a[5]));
       else if (t === "IFCRELCONTAINEDINSPATIALSTRUCTURE") add(cont, refsOf(a[5])[0], refsOf(a[4]));
       else if (t === "IFCRELVOIDSELEMENT") add(voids, refsOf(a[4])[0], refsOf(a[5]));
+      else if (t.startsWith("IFCRELASSIGNSTOGROUP")) add(grp, refsOf(a[6])[0], refsOf(a[4]));
+      else if (t === "IFCRELNESTS") add(nests, refsOf(a[4])[0], refsOf(a[5]));
+      else if (t === "IFCRELCONNECTSPORTTOELEMENT") add(nests, refsOf(a[5])[0], refsOf(a[4]));
     } else if (t === "IFCSITE" || t === "IFCBUILDING" || t === "IFCBUILDINGSTOREY" || t === "IFCPROJECT")
-      nodes.set(id, { id, t, name: (bigArgs(s)[2] || "").replace(/^'|'$/g, "").replace(/''/g, "'"), parent: null, children: [] });
+      nodes.set(id, { id, t, name: ifcText(bigArgs(s)[2]), parent: null, children: [] });
+    else if (SYS.includes(t)) sys.set(id, ifcText(bigArgs(s)[2]));
   }, "Analysiere", 0, 0.1);
   for (const [r, ids] of agg) { const p = nodes.get(r); if (p) for (const c of ids) { const n = nodes.get(c); if (n) { n.parent = r; p.children.push(n); } } }
   setStatus("Baue Index …", 0.1);
@@ -140,6 +203,11 @@ async function run(file, o) {
       const cnt = new Map(); for (const id of tops) { const c = tnames[typ[id]]; cnt.set(c, (cnt.get(c) || 0) + 1); }
       const want = (o.classes || "").toUpperCase().split(/[,;\s]+/).filter(Boolean), list = want.length ? want.filter(c => cnt.has(c)) : [...cnt.keys()].sort();
       for (const c of list) T.push({ kind: "class", cls: c, ziel: c });
+    } else if (o.crit === "system") {
+      for (const [id, name] of sys) {
+        const mem = new Set(), walk = g => { for (const x of grp.get(g) || []) if (!mem.has(x)) { mem.add(x); walk(x); } }; walk(id);
+        if ([...mem].some(x => !sys.has(x))) T.push({ kind: "system", id, mem, ziel: name || "System" + id });
+      }
     } else {
       const N = Math.max(1, o.n | 0 || 15000);
       for (let a = 0, i = 1; a < tops.length; a += N, i++) T.push({ kind: "count", from: a, to: a + N, ziel: "Teil" + String(i).padStart(3, "0") });
@@ -151,16 +219,23 @@ async function run(file, o) {
     const c = { datei: o.datei, ziel: Tg.ziel || "", nr: String(i + 1).padStart(3, "0"), klasse: Tg.cls || "", site: "", geb: "", stock: "" };
     if (Tg.n) for (let n = Tg.n; n; n = n.parent != null ? nodes.get(n.parent) : null) { if (n.t === "IFCSITE") c.site = n.name; else if (n.t === "IFCBUILDING") c.geb = n.name; else if (n.t === "IFCBUILDINGSTOREY") c.stock = n.name; }
     c.site_k = pre(c.site); c.geb_k = pre(c.geb);
-    let base = o.pattern.replace(/\{(\w+)\}/g, (_, k) => c[k] ?? "").replace(/\.ifc$/i, "").replace(/[\\/:*?"<>|\s]+/g, "_").replace(/_+/g, "_").replace(/^_|_$/g, "") || ("Teil_" + c.nr);
-    let nm = base, c2 = 2; while (used.has(nm)) nm = base + "_" + c2++; used.add(nm);
+    const sp = o.sep, es = sp.replace(/[.\-]/g, "\\$&"), run1 = new RegExp(`(${es})+`, "g"), ends = new RegExp(`^(${es})+|(${es})+$`, "g");
+    const clean = v => String(v ?? "").replace(/[\\/:*?"<>|\s]+/g, sp).replace(run1, sp).replace(ends, "");
+    const base = o.parts.map(x => clean(x.k === "text" ? x.v : c[x.k])).filter(Boolean).join(sp) || ("Teil_" + c.nr);
+    let nm = base, c2 = 2; while (used.has(nm)) nm = base + sp + c2++; used.add(nm);
     const p0 = 0.1 + 0.9 * i / T.length, p1 = 0.1 + 0.9 * (i + 1) / T.length, lab = `${i + 1} / ${T.length}: ${nm}.ifc`;
     setStatus(lab + " – bereinige …", p0);
     const xmask = new Uint8Array(cap), removed = new Uint8Array(cap), i2 = inb.slice(), xl = [], stack = [];
-    const addEl = id => { if (xmask[id]) return; xmask[id] = 1; xl.push(id); for (const x of voids.get(id) || []) addEl(x); for (const x of agg.get(id) || []) addEl(x); for (const x of cont.get(id) || []) addEl(x); };
+    const addEl = id => { if (xmask[id]) return; xmask[id] = 1; xl.push(id); for (const x of voids.get(id) || []) addEl(x); for (const x of agg.get(id) || []) addEl(x); for (const x of cont.get(id) || []) addEl(x); for (const x of nests.get(id) || []) addEl(x); };
     if (Tg.kind === "node") {
       const keep = new Set(); for (let n = Tg.n; n; n = n.parent != null ? nodes.get(n.parent) : null) keep.add(n.id);
       const sub = n => { keep.add(n.id); n.children.forEach(sub); }; sub(Tg.n);
       for (const n of nodes.values()) if (!keep.has(n.id)) { if (!xmask[n.id]) { xmask[n.id] = 1; xl.push(n.id); } for (const e of cont.get(n.id) || []) addEl(e); for (const x of agg.get(n.id) || []) if (!nodes.has(x)) addEl(x); }
+    } else if (Tg.kind === "system") {
+      const has = id => Tg.mem.has(id) || [agg, nests, cont].some(m => (m.get(id) || []).some(has));
+      const drop = id => { if (Tg.mem.has(id)) return; if (!has(id)) return addEl(id); };
+      tops.forEach(drop);
+      for (const id of sys.keys()) if (id !== Tg.id && !Tg.mem.has(id)) { xmask[id] = 1; xl.push(id); }
     } else for (let k = 0; k < tops.length; k++) { const id = tops[k]; if (Tg.kind === "class" ? tnames[typ[id]] !== Tg.cls : (k < Tg.from || k >= Tg.to)) addEl(id); }
     const rm = id => { if (id >= cap || removed[id] || !typ[id]) return; removed[id] = 1; stack.push(id); };
     const drain = () => { while (stack.length) { const id = stack.pop(), f = tfl[typ[id]]; if (f & 8) continue; for (let k = rs[id] + (f & 4 ? 1 : 0), e = rs[id] + rl[id]; k < e; k++) { const x = P.a[k]; if (x < cap && --i2[x] === 0 && typ[x] && !(tfl[typ[x]] & 3)) rm(x); } } };
@@ -195,37 +270,146 @@ async function run(file, o) {
   }
   setStatus(`Fertig: ${done} IFC-Datei(en).`, 1);
 }
-onmessage = async e => { try { await run(e.data.f, e.data.o); postMessage({ t: "end" }); } catch (x) { postMessage({ t: "err", m: x.message }); } };
+onmessage = async e => { try { if (e.data.scan) return await analyse(e.data.f); await run(e.data.f, e.data.o); postMessage({ t: "end" }); } catch (x) { postMessage({ t: "err", m: x.message }); } };
 
 </script>
 <script>
 const $ = id => document.getElementById(id);
-const PRE = [
-  ["Original + Ziel  ·  Datei_EG", "{datei}_{ziel}"],
-  ["Kürzel Gebäude (KAN-ENT_ERZ)", "{site_k}{geb_k}_KAN-ENT_ERZ"],
-  ["Gebäude + Stockwerk", "{geb_k}_{stock}"],
-  ["Original + Nummer", "{datei}_{nr}"],
-  ["Klasse + Original", "{klasse}_{datei}"],
-  ["Eigenes Muster", ""]
-];
-const DEF = { site: 0, building: 1, storey: 2, class: 4, count: 3 };
-let file = null, worker = null, cur = "storey", queue = Promise.resolve();
-PRE.forEach((p, i) => $("pre").add(new Option(p[0], i)));
+const LBL = { datei: "Datei", ziel: "", site: "Site", site_k: "Site-Kürzel", geb: "Gebäude", geb_k: "Gebäude-Kürzel", stock: "Stockwerk", klasse: "Klasse", nr: "Nr", text: "Text" };
+const ZIEL = { site: "Site", building: "Gebäude", storey: "Stockwerk", system: "System", class: "IFC-Klasse", count: "Teil-Nr" };
+const DUP = { site: "site", building: "geb", storey: "stock", class: "klasse" };
+const std = () => [{ k: "datei" }, { k: "ziel" }];
+const PAT = Object.fromEntries(Object.keys(ZIEL).map(k => [k, std()]));
+let file = null, worker = null, sep = "_", queue = Promise.resolve();
 const crit = () => document.querySelector('input[name=c]:checked').value;
+const el = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+const label = k => k === "ziel" ? ZIEL[crit()] : LBL[k];
 function ex() {
-  const c = { datei: file ? file.name.replace(/\.ifc$/i, "") : "Modell", ziel: "EG", site: "Q1 : Quartier", site_k: "Q1", geb: "12 : Hauptstr.", geb_k: "12", stock: "EG", klasse: "IFCWALL", nr: "001" };
-  $("ex").textContent = "Beispiel: " + ($("pat").value.replace(/\{(\w+)\}/g, (_, k) => c[k] ?? "").replace(/[\\/:*?"<>|\s]+/g, "_").replace(/_+/g, "_").replace(/^_|_$/g, "") || "Teil_001") + ".ifc";
+  const k = crit();
+  const c = { datei: file ? file.name.replace(/\.ifc$/i, "") : "Modell", ziel: { site: "Q1", building: "Haus A", storey: "EG", system: "Zuluft", class: "IFCWALL", count: "Teil001" }[k], site: "Q1", site_k: "Q1", geb: "Haus A", geb_k: "A", stock: "EG", klasse: k === "class" ? "IFCWALL" : "", nr: "001" };
+  const n = PAT[k].map(x => (x.k === "text" ? x.v || "" : c[x.k]).replace(/[\\/:*?"<>|\s]+/g, sep)).filter(Boolean).join(sep);
+  $("ex").textContent = (n || "Teil_001") + ".ifc";
+  preview();
 }
-function setCrit() {
-  const k = crit(); $("rcls").hidden = k !== "class"; $("rn").hidden = k !== "count";
-  if (k !== cur) { cur = k; $("pre").value = DEF[k]; $("pat").value = PRE[DEF[k]][1]; }
+function draw() {
+  const k = crit(), z = $("zone"), pal = $("pal");
+  z.textContent = ""; pal.textContent = "";
+  PAT[k].forEach((x, i) => {
+    if (i) z.append(el("span", "sp", sep === " " ? "␣" : sep));
+    const c = el("span", "chip"), del = el("button", "", "×");
+    if (x.k === "text") {
+      const inp = el("input"); inp.type = "text"; inp.placeholder = "Text"; inp.value = x.v || "";
+      inp.oninput = () => { x.v = inp.value; ex(); }; c.append(inp);
+    } else c.append(label(x.k));
+    del.onclick = () => { PAT[k].splice(i, 1); draw(); };
+    c.append(del); c.onpointerdown = e => drag(e, c, x, i); z.append(c);
+  });
+  for (const key in LBL) {
+    if (key === DUP[k]) continue;
+    const c = el("button", "chip", "+ " + label(key));
+    c.onpointerdown = e => drag(e, c, { k: key }, null);
+    c.onclick = e => { if (e.detail === 0) { PAT[k].push({ k: key }); draw(); } };
+    pal.append(c);
+  }
   ex();
 }
+function drag(e, chip, item, from) {
+  if (e.button || e.target.tagName === "INPUT" || (from != null && e.target.tagName === "BUTTON")) return;
+  e.preventDefault();
+  const z = $("zone"), list = PAT[crit()], x0 = e.clientX, y0 = e.clientY, mark = el("span", "mark");
+  let ghost = null, to = null;
+  const move = ev => {
+    if (!ghost) {
+      if (Math.hypot(ev.clientX - x0, ev.clientY - y0) < 5) return;
+      ghost = chip.cloneNode(true); ghost.classList.add("ghost"); document.body.append(ghost); chip.classList.add("drag");
+    }
+    ghost.style.left = ev.clientX - 20 + "px"; ghost.style.top = ev.clientY - 18 + "px";
+    const r = z.getBoundingClientRect(), inside = ev.clientX >= r.left && ev.clientX <= r.right && ev.clientY >= r.top - 20 && ev.clientY <= r.bottom + 20;
+    z.classList.toggle("on", inside); mark.remove(); to = null;
+    if (!inside) return;
+    const chips = [...z.querySelectorAll(".chip")];
+    to = chips.findIndex(c => { const b = c.getBoundingClientRect(); return ev.clientY < b.top || (ev.clientY <= b.bottom && ev.clientX < b.left + b.width / 2); });
+    if (to < 0) to = chips.length;
+    z.insertBefore(mark, chips[to] || null);
+  };
+  const up = ev => {
+    removeEventListener("pointermove", move); removeEventListener("pointerup", up); removeEventListener("pointercancel", up);
+    const cancel = ev.type === "pointercancel";
+    if (ghost) {
+      ghost.remove();
+      if (!cancel) {
+        if (from != null) { list.splice(from, 1); if (to != null && to > from) to--; }
+        if (to != null) list.splice(to, 0, item);
+      }
+    } else if (!cancel && from == null) list.push(item);
+    z.classList.remove("on"); draw();
+  };
+  addEventListener("pointermove", move); addEventListener("pointerup", up); addEventListener("pointercancel", up);
+}
+for (const [v, t] of [["_", "_"], ["-", "-"], [".", "."], [" ", "Leerzeichen"]]) {
+  const b = el("button", v === sep ? "sel" : "", t);
+  b.onclick = () => { sep = v; for (const o of $("seg").querySelectorAll("button")) o.classList.toggle("sel", o === b); draw(); };
+  $("seg").append(b);
+}
+function setCrit() { const k = crit(); $("rcls").hidden = k !== "class"; $("rn").hidden = k !== "count"; draw(); }
 document.querySelectorAll('input[name=c]').forEach(r => r.onchange = setCrit);
-$("pre").onchange = () => { const p = PRE[$("pre").value][1]; if (p) $("pat").value = p; ex(); };
-$("pat").oninput = () => { $("pre").value = PRE.findIndex(p => p[1] === $("pat").value); if ($("pre").value === "-1") $("pre").value = PRE.length - 1; ex(); };
-$("pre").value = DEF.storey; $("pat").value = PRE[DEF.storey][1]; ex();
-function pick(f) { if (!f) return; file = f; $("fi").textContent = `· ${f.name} (${(f.size / 1048576).toFixed(0)} MB)`; $("go").disabled = false; ex(); }
+$("std").onclick = () => { PAT[crit()] = std(); draw(); };
+function preview() {
+  const box = $("prev"), ul = box.querySelector("ul"), head = box.querySelector("summary");
+  box.hidden = !info; if (!info) return;
+  ul.textContent = "";
+  const k = crit(), byId = new Map(info.map(x => [x.id, x])), type = { site: "IFCSITE", building: "IFCBUILDING", storey: "IFCBUILDINGSTOREY" }[k];
+  let T = [];
+  if (type) T = info.filter(x => x.t === type).map(n => ({ n, ziel: n.name }));
+  else if (k === "system") T = info.filter(x => x.sys && x.full).map(x => ({ ziel: x.name || "System" + x.id }));
+  else if (k === "class") T = $("classes").value.toUpperCase().split(/[,;\s]+/).filter(Boolean).map(c => ({ ziel: c, klasse: c }));
+  if (!T.length) {
+    head.textContent = "Vorschau: " + (k === "class" || k === "count" ? "Anzahl und Namen erst beim Splitten bekannt" : "keine Dateien für diese Aufteilung");
+    return;
+  }
+  const short = v => { const x = v.split(" : "); return (x.length > 1 ? x[0] : v).trim(); };
+  const es = sep.replace(/[.\-]/g, "\\$&"), rn = new RegExp(`(${es})+`, "g"), ends = new RegExp(`^(${es})+|(${es})+$`, "g");
+  const clean = v => String(v ?? "").replace(/[\\/:*?"<>|\s]+/g, sep).replace(rn, sep).replace(ends, "");
+  const used = new Set();
+  T.forEach((Tg, i) => {
+    const c = { datei: file.name.replace(/\.ifc$/i, ""), ziel: Tg.ziel || "", nr: String(i + 1).padStart(3, "0"), klasse: Tg.klasse || "", site: "", geb: "", stock: "" };
+    for (let n = Tg.n; n; n = byId.get(n.par)) { if (n.t === "IFCSITE") c.site = n.name; else if (n.t === "IFCBUILDING") c.geb = n.name; else if (n.t === "IFCBUILDINGSTOREY") c.stock = n.name; }
+    c.site_k = short(c.site); c.geb_k = short(c.geb);
+    const base = PAT[k].map(x => clean(x.k === "text" ? x.v : c[x.k])).filter(Boolean).join(sep) || ("Teil_" + c.nr);
+    let nm = base, c2 = 2; while (used.has(nm)) nm = base + sep + c2++; used.add(nm);
+    ul.append(el("li", "", nm + ".ifc"));
+  });
+  head.textContent = `Vorschau: ${T.length} Datei(en)` + (k === "class" ? " (sofern Klasse vorhanden)" : "");
+}
+$("classes").oninput = preview;
+const GRP = [["Sites", ["IFCSITE"]], ["Gebäude", ["IFCBUILDING"]], ["Stockwerke", ["IFCBUILDINGSTOREY"]], ["Infrastruktur", ["IFCFACILITY", "IFCBRIDGE", "IFCROAD", "IFCRAILWAY", "IFCMARINEFACILITY"]], ["Systeme", null], ["Zonen", ["IFCZONE"]]];
+let scanner = null, info = null;
+const mkWorker = () => { const u = URL.createObjectURL(new Blob([$("wk").textContent], { type: "text/javascript" })), w = new Worker(u); URL.revokeObjectURL(u); return w; };
+function scan(f) {
+  scanner?.terminate(); scanner = mkWorker();
+  info = null; preview(); $("tree").textContent = ""; $("spg").hidden = false; $("spg").value = 0; $("sst").textContent = "Analysiere …";
+  const done = msg => { scanner.terminate(); scanner = null; $("spg").hidden = true; $("sst").textContent = msg; };
+  scanner.onmessage = ({ data: d }) => {
+    if (d.t === "s") { $("sst").textContent = d.m; $("spg").value = d.p; }
+    else if (d.t === "tree") {
+      const known = GRP.flatMap(g => g[1] || []);
+      info = d.l;
+      for (const [title, types] of GRP) {
+        const l = d.l.filter(x => types ? types.includes(x.t) : !known.includes(x.t));
+        if (!l.length) continue;
+        const det = el("details"), ul = el("ul"); det.open = l.length <= 12;
+        det.append(el("summary", "", `${title} (${l.length})`), ul);
+        for (const x of l) ul.append(el("li", "", x.name || "(ohne Name)"));
+        $("tree").append(det);
+      }
+      preview(); done(d.l.length ? "Analyse abgeschlossen." : "Keine Strukturen gefunden.");
+    } else if (d.t === "err") done("Fehler: " + d.m);
+  };
+  scanner.onerror = e => done("Worker-Fehler: " + (e.message || "unbekannt"));
+  scanner.postMessage({ f, scan: true });
+}
+setCrit();
+function pick(f) { if (!f) return; file = f; scan(f); file = f; $("fi").textContent = `· ${f.name} (${(f.size / 1048576).toFixed(0)} MB)`; $("go").disabled = false; ex(); }
 $("drop").onclick = () => $("file").click();
 $("file").onchange = e => pick(e.target.files[0]);
 $("drop").ondragover = e => { e.preventDefault(); $("drop").classList.add("on"); };
@@ -238,8 +422,7 @@ $("stop").onclick = () => { end(); st("Abgebrochen."); };
 $("go").onclick = () => {
   if (!file) return;
   $("res").innerHTML = ""; $("go").disabled = true; $("stop").hidden = false; st("Starte Worker …", false, 0);
-  const url = URL.createObjectURL(new Blob([$("wk").textContent], { type: "text/javascript" }));
-  worker = new Worker(url); URL.revokeObjectURL(url);
+  worker = mkWorker();
   worker.onmessage = ({ data: d }) => {
     if (d.t === "s") st(d.m, false, d.p);
     else if (d.t === "d") {
@@ -250,7 +433,7 @@ $("go").onclick = () => {
     else end();
   };
   worker.onerror = e => { st("Worker-Fehler: " + (e.message || "unbekannt (evtl. zu wenig Speicher)"), true); end(); };
-  worker.postMessage({ f: file, o: { crit: crit(), classes: $("classes").value, n: +$("n").value, pattern: $("pat").value || "{datei}_{ziel}", datei: file.name.replace(/\.ifc$/i, "") } });
+  worker.postMessage({ f: file, o: { crit: crit(), classes: $("classes").value, n: +$("n").value, parts: PAT[crit()], sep, datei: file.name.replace(/\.ifc$/i, "") } });
 };
 </script>
 </body>
