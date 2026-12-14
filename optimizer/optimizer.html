@@ -4319,27 +4319,36 @@ self.onmessage = async event => {
       el.trisAfter = el.trisBefore; el.estNew = null; el.noGain = false;
     }
 
+    function splitEl(el) {
+      if (!el.splitSubs) {
+        let did = false;
+        const out = [];
+        for (const sm of el.subMeshes) {
+          const sp = splitComponents(sm.verts, sm.indices, 6);
+          if (!sp) { out.push(sm); continue; }
+          did = true;
+          for (const pt of sp.parts) out.push({ ...sm, verts: pt.verts, indices: pt.indices, pc: undefined });
+          if (sp.rest) out.push({ ...sm, verts: sp.rest.verts, indices: sp.rest.indices, pc: undefined });
+        }
+        if (!did) { el.splitNo = true; return; }
+        el.splitSubs = out; // behalten, damit erkannte Teile (Cache) erhalten bleiben
+      }
+      el.origSubs = el.subMeshes;
+      el.subMeshes = el.splitSubs;
+      resetElGeo(el);
+    }
+
     async function syncSplit() {
       const on = $('chkSplit').checked;
       if (on) setStatus('Mehrteilige Meshes werden zerlegt');
       let t0 = performance.now(), n = 0;
       for (const el of elements) {
+        // Gruppen-Teile zurücksetzen: die Gruppen werden auf den ganzen Meshes neu gebildet
+        if (el.inplaceCand && el.origSubs) { el.subMeshes = el.origSubs; el.origSubs = null; resetElGeo(el); }
         if (on) {
           if (el.origSubs || el.splitNo) continue;
           if (el.isMapped || el.inplaceCand || el.isParametric || SKIP_TYPES.has(el.ifcType) || el.subMeshes.some(s => s.solid)) { el.splitNo = true; continue; }
-          let did = false;
-          const out = [];
-          for (const sm of el.subMeshes) {
-            const sp = splitComponents(sm.verts, sm.indices, 6);
-            if (!sp) { out.push(sm); continue; }
-            did = true;
-            for (const pt of sp.parts) out.push({ ...sm, verts: pt.verts, indices: pt.indices, pc: undefined });
-            if (sp.rest) out.push({ ...sm, verts: sp.rest.verts, indices: sp.rest.indices, pc: undefined });
-          }
-          if (!did) { el.splitNo = true; continue; }
-          el.origSubs = el.subMeshes;
-          el.subMeshes = out;
-          resetElGeo(el);
+          splitEl(el);
         } else if (el.origSubs) {
           el.subMeshes = el.origSubs;
           el.origSubs = null;
@@ -4847,6 +4856,9 @@ self.onmessage = async event => {
           autoGroups.push(g);
           for (const it of cl) autoGroupOf.set(it.el.expressID, g);
         }
+      }
+      if ($('chkSplit').checked) for (const g of autoGroups) for (const it of g.items) {
+        if (it.el.inplaceCand && !it.el.origSubs) splitEl(it.el);
       }
     }
 
@@ -6892,9 +6904,9 @@ self.onmessage = async event => {
             else tessellationIds.push(addTFS(sp.part));
           }
           const repMapIds = [];
-          if (sweptIds.length || tessellationIds.length) {
-            const both = sweptIds.length && tessellationIds.length;
-            const mapShapeId = makeShapeRep(ctxRef, 'Body', both ? 'SolidModel' : sweptIds.length ? 'SweptSolid' : 'Tessellation', [...sweptIds, ...tessellationIds]);
+          for (const [type, ids] of [['SweptSolid', sweptIds], ['Tessellation', tessellationIds]]) {
+            if (!ids.length) continue;
+            const mapShapeId = makeShapeRep(ctxRef, 'Body', type, ids);
             repMapIds.push(addEnt('IFCREPRESENTATIONMAP', `#${originAxis},#${mapShapeId}`));
           }
           autoGrpWritten++;
