@@ -973,7 +973,7 @@
               Wand 0
             </label>
             <label class="lab-param" title="Ersatz-Wandstärke in mm, wächst von der erkannten Fläche nach innen.">Wand (mm)
-              <input type="number" id="hboxThin" value="1" min="0.01" max="100" step="0.5">
+              <input type="number" id="hboxThin" value="0.1" min="0.01" max="100" step="0.1">
             </label>
             <label class="lab-param" title="Erlaubte relative Flächenabweichung der Wand- und Bodenflächen.">Flächentol. (%)
               <input type="number" id="hboxRel" value="3" min="1" max="40" step="1">
@@ -1030,7 +1030,7 @@
               Wand 0
             </label>
             <label class="lab-param" title="Ersatz-Wandstärke in mm, wächst von der erkannten Fläche nach innen.">Wand (mm)
-              <input type="number" id="hollowThin" value="1" min="0.01" max="100" step="0.5">
+              <input type="number" id="hollowThin" value="0.1" min="0.01" max="100" step="0.1">
             </label>
             <label class="lab-param" title="Erlaubte relative Flächenabweichung bei Deckel- und Mantelflächen.">Flächentol. (%)
               <input type="number" id="hollowRel" value="8" min="1" max="40" step="1">
@@ -4229,7 +4229,7 @@ self.onmessage = async event => {
       const num = (id, d, lo, hi) => Math.max(lo, Math.min(hi, Number($(id).value) || d));
       const mm = id => num(id, 2, 0.1, 20) / 100;
       const o = {};
-      const add = (k, tol, rel, mnId, mnDef, thChk, thId) => { if ($(STAGE_UI[k].chk).checked) { const mn = num(mnId, mnDef, 0.05, 50) / 100; const th = thChk && $(thChk).checked ? num(thId, 1, 0.01, 100) / 1000 : 0; o[k] = { tol, rel, mn, th, key: `${tol}|${rel}|${mn}|${th}` }; } };
+      const add = (k, tol, rel, mnId, mnDef, thChk, thId) => { if ($(STAGE_UI[k].chk).checked) { const mn = num(mnId, mnDef, 0.05, 50) / 100; const th = thChk && $(thChk).checked ? num(thId, 0.1, 0.01, 100) / 1000 / unitScale : 0; o[k] = { tol, rel, mn, th, key: `${tol}|${rel}|${mn}|${th}` }; } };
       add('box', mm('boxTol'), 0, 'boxMin', 2);
       add('hbox', mm('hboxTol'), num('hboxRel', 3, 1, 40) / 100, 'hboxMin', 1, 'chkHboxThin', 'hboxThin');
       add('cylinder', mm('cylTol'), num('cylRelInput', 8, 1, 40) / 100, 'cylMin', 2);
