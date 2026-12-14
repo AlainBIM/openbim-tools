@@ -359,6 +359,9 @@
     .language-toggle { display: flex; gap: 4px; }
     .lang-btn { min-width: 42px; padding: 7px 9px; font-size: .78rem; }
     .lang-btn.active { background: var(--accent); color: var(--accent-contrast, #fff); border-color: var(--accent); }
+    #viewersBox.before-only { grid-template-columns: 1fr; }
+    #viewersBox.before-only #vpAfter { display: none; }
+    .card.viewer-docked { grid-column: 1 / -1; margin: 10px 0; }
     #flow.loading > :not(:has(#viewersBox)) { display: none !important; }
     .mode-toggle[data-locked] .lang-btn { cursor: default; }
     .mode-toggle[data-locked] .lang-btn:not(.active) { opacity: .35; }
@@ -800,6 +803,9 @@
       background: rgba(127, 127, 127, .32);
       pointer-events: none;
     }
+
+    .flow .card.dim:has(#viewersBox)::after { display: none; }
+    :root[data-theme="dark"] .vp { background: #000; }
 
     .flow .card {
       transition: opacity .4s;
@@ -1287,7 +1293,7 @@
             <button id="btnZoomVis">Auf Sichtbare zoomen</button>
           </div>
         </div>
-        <div class="viewers" id="viewersBox">
+        <div class="viewers before-only" id="viewersBox">
           <div class="vp" id="vpBefore">
             <div class="vp-label" id="lblBefore">Vorher: -</div>
           </div>
@@ -1549,6 +1555,38 @@ async function loadModel(id, file) {
     return res;
   };
 
+  // Zwischenstände für den Viewer (Weltkoordinaten, werden transferiert, keine Kopie bleibt im Worker)
+  let pend = {}, pendV = 0, lastFlush = 0;
+  const flushPreview = () => {
+    for (const kind of Object.keys(pend)) sendPreview(kind, pend[kind]);
+    pend = {}; pendV = 0;
+    lastFlush = performance.now();
+  };
+  const sendPreview = (kind, pend) => {
+    let nv = 0, ni = 0;
+    for (const sm of pend) { nv += sm.verts.length / 6; ni += sm.indices.length; }
+    const pos = new Float32Array(nv * 3), idx = new Uint32Array(ni);
+    let v = 0, k = 0, origin = null;
+    for (const sm of pend) {
+      const m = sm.mat, a = sm.verts, n = a.length / 6;
+      const flip = m[0] * (m[5] * m[10] - m[6] * m[9]) - m[4] * (m[1] * m[10] - m[2] * m[9]) + m[8] * (m[1] * m[6] - m[2] * m[5]) < 0;
+      for (let i = 0; i < n; i++) {
+        const x = a[i * 6], y = a[i * 6 + 1], z = a[i * 6 + 2];
+        const w = [m[0] * x + m[4] * y + m[8] * z + m[12], m[1] * x + m[5] * y + m[9] * z + m[13], m[2] * x + m[6] * y + m[10] * z + m[14]];
+        if (!origin) origin = w;
+        pos[(v + i) * 3] = w[0] - origin[0];
+        pos[(v + i) * 3 + 1] = w[1] - origin[1];
+        pos[(v + i) * 3 + 2] = w[2] - origin[2];
+      }
+      for (let i = 0; i < sm.indices.length; i += 3) {
+        idx[k++] = sm.indices[i] + v;
+        idx[k++] = sm.indices[flip ? i + 2 : i + 1] + v;
+        idx[k++] = sm.indices[flip ? i + 1 : i + 2] + v;
+      }
+      v += n;
+    }
+    self.postMessage({ id, type: 'chunk', chunk: { pos, idx, origin, kind } }, [pos.buffer, idx.buffer]);
+  };
   const processFlatMesh = flatMesh => {
     diag.meshes++;
     const gSize = flatMesh.geometries ? flatMesh.geometries.size() : 0;
@@ -1598,6 +1636,9 @@ async function loadModel(id, file) {
       isMapped = cls.isMapped;
       geoKind = cls.geoKind;
     } catch {}
+    const kind = isMapped ? 'map' : isParametric ? 'par' : 'brep';
+    for (const sm of subMeshes) { (pend[kind] ||= []).push(sm); pendV += sm.verts.length / 6; }
+    if (pendV > 300000 || performance.now() - lastFlush > 400) flushPreview();
     elements.push({
       expressID, ifcType, geoKind, isParametric, isMapped, name, subMeshes,
       trisBefore: triCount, trisAfter: triCount, selected: false, targetPct: 100, decimatedParts: null
@@ -1692,7 +1733,7 @@ self.onmessage = async event => {
       el.classList.toggle('err', /fehler|fehlgeschlagen/i.test(t || ''));
     };
     const setCtx = id => { statusCtx = id; setStatus(''); };
-    const paint = () => new Promise(r => { let d = false; const f = () => { if (!d) { d = true; r(); } }; requestAnimationFrame(f); setTimeout(f, 60); });
+    const paint = () => document.hidden ? tick() : new Promise(r => { let d = false; const f = () => { if (!d) { d = true; r(); } }; requestAnimationFrame(f); setTimeout(f, 60); });
     let tLoad = 0;
     const lst = t => setStatus(`${t} · ${Math.round((performance.now() - tLoad) / 1000)} s`);
     const dimAll = () => document.querySelectorAll('#flow .card').forEach(c => c.classList.add('dim'));
@@ -1851,7 +1892,7 @@ self.onmessage = async event => {
 
     function createViewport(container) {
       const scene = new THREE.Scene();
-      scene.background = new THREE.Color(0x0f172a);
+      scene.background = new THREE.Color(0x000000);
       const w = container.clientWidth || 400;
       const h = container.clientHeight || 380;
       const camera = new THREE.PerspectiveCamera(45, w / h, 0.05, 50000);
@@ -1901,7 +1942,7 @@ self.onmessage = async event => {
       themeToggle.setAttribute('aria-label', `${action} aktivieren`);
       themeToggle.title = `${action} aktivieren`;
       themeToggle.setAttribute('aria-pressed', String(dark));
-      const background = new THREE.Color(dark ? 0x0f172a : 0xeff5ff);
+      const background = new THREE.Color(dark ? 0x000000 : 0xeff5ff);
       vpBefore.scene.background = background;
       vpAfter.scene.background = background;
       needsRender = true;
@@ -2198,9 +2239,11 @@ self.onmessage = async event => {
             const gi = viaGi(el) ? instGids.get(sm.gid) : null;
             const prim = (el.primSub && el.primSub[si]) || (gi && (gi.prim || (gi.mprims && gi.mprims[0])));
             const tc = isHl ? HL_COL : tintOn && prim ? KIND_COL[prim.kind] : null;
-            const cr = tc ? tc[0] : VIEW_BASE_COL[0];
-            const cg = tc ? tc[1] : VIEW_BASE_COL[1];
-            const cb = tc ? tc[2] : VIEW_BASE_COL[2];
+            // vor dem Start: VORHER nach Geometrie-Art gefärbt
+            const base = !useDecimated && !analysisRunning && !analysisComplete ? GEO_COL[geoClass(el)] : VIEW_BASE_COL;
+            const cr = tc ? tc[0] : base[0];
+            const cg = tc ? tc[1] : base[1];
+            const cb = tc ? tc[2] : base[2];
             for (let i = 0; i < pLen; i++) {
               const o = i * 6;
               const vx = sm.verts[o], vy = sm.verts[o + 1], vz = sm.verts[o + 2];
@@ -2240,7 +2283,7 @@ self.onmessage = async event => {
     function fitCameraToGeo(geo) {
       const bs = geo.boundingSphere;
       if (!bs || bs.radius <= 0) return;
-      const dist = bs.radius / Math.tan(THREE.MathUtils.degToRad(vpBefore.camera.fov * 0.5)) * 1.15;
+      const dist = bs.radius / Math.tan(THREE.MathUtils.degToRad(vpBefore.camera.fov * 0.5)) * 0.75;
       const dir = new THREE.Vector3(1, 0.75, 1).normalize();
       for (const vp of [vpBefore, vpAfter]) {
         vp.controls.target.copy(bs.center);
@@ -2263,6 +2306,53 @@ self.onmessage = async event => {
       focusedElementId = el.expressID;
       viewItem = { id: el.expressID, set: new Set(item.subMeshIndices), gid: item.gid, type: item.itemType };
       update3DPreview(false);
+    }
+
+    const GEO_COL = { brep: [0.86, 0.15, 0.15], par: [0.13, 0.66, 0.33], map: [0.2, 0.45, 0.95] };
+    const geoClass = el => el.isMapped ? 'map' : el.isParametric ? 'par' : 'brep';
+    const geoLegend = () => [['brep', 'Brep/Mesh'], ['par', 'Parametrisch'], ['map', 'Instanz']]
+      .map(([k, n]) => ` <span style="color:rgb(${GEO_COL[k].map(v => Math.round(v * 255))})">■</span> ${n}`).join('');
+    function createStreamPreview() {
+      const group = new THREE.Group(), box = new THREE.Box3();
+      const mats = Object.fromEntries(Object.entries(GEO_COL).map(([k, c]) =>
+        [k, new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(...c), flatShading: true, side: THREE.DoubleSide })]));
+      let origin = null, fitted = 0, userMoved = false, done = false;
+      const onUser = () => { userMoved = true; };
+      const t0 = performance.now();
+      const api = {
+        firstMs: null,
+        add({ pos, idx, origin: o, kind }) {
+          if (done) return;
+          if (!origin) { origin = o; api.firstMs = performance.now() - t0; }
+          const geo = new THREE.BufferGeometry();
+          geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+          geo.setIndex(new THREE.BufferAttribute(idx, 1));
+          geo.computeBoundingBox();
+          const mesh = new THREE.Mesh(geo, mats[kind]);
+          mesh.position.set(o[0] - origin[0], o[1] - origin[1], o[2] - origin[2]);
+          group.add(mesh);
+          box.union(geo.boundingBox.clone().translate(mesh.position));
+          const bs = box.getBoundingSphere(new THREE.Sphere());
+          if (!userMoved && bs.radius > fitted * 1.2) { fitted = bs.radius; fitCameraToGeo({ boundingSphere: bs }); }
+          needsRender = true;
+        },
+        end() {
+          if (done) return;
+          done = true;
+          for (const vp of [vpBefore, vpAfter]) vp.controls.removeEventListener('start', onUser);
+          vpBefore.scene.remove(group);
+          group.children.forEach(m => m.geometry.dispose());
+          group.clear();
+          Object.values(mats).forEach(m => m.dispose());
+          vpBefore.mesh.visible = true;
+          needsRender = true;
+        }
+      };
+      vpBefore.mesh.visible = false;
+      vpBefore.scene.add(group);
+      for (const vp of [vpBefore, vpAfter]) vp.controls.addEventListener('start', onUser);
+      $('lblBefore').innerHTML = 'Vorher: wird aufgebaut…' + geoLegend();
+      return api;
     }
 
     function update3DPreview(resetCamera) {
@@ -2297,6 +2387,7 @@ self.onmessage = async event => {
 
       $('lblBefore').textContent = `Vorher: ${resBefore.tris.toLocaleString('de-CH')} Dreiecke`;
       $('lblAfter').textContent = `Nachher: ${resAfter.tris.toLocaleString('de-CH')} Dreiecke`;
+      if (!analysisRunning && !analysisComplete) $('lblBefore').insertAdjacentHTML('beforeend', geoLegend());
 
       if (resetCamera) fitCameraToGeo(resBefore.geo);
       else if (resBefore.geo.boundingSphere) {
@@ -2310,6 +2401,7 @@ self.onmessage = async event => {
     }
 
     let loading = false;
+    let preview = null;
     async function loadFile(file) {
       if (!ready) { setStatus('Initialisierung läuft, bitte kurz warten.'); return; }
       if (loading) return;
@@ -2322,6 +2414,7 @@ self.onmessage = async event => {
       setCtx('stLoad');
       $('flow').classList.add('locked', 'loading');
       $('stTiming').hidden = true;
+      $('viewersBox').classList.add('before-only');
       dimAll();
       roundNo = 0; roundMult = 1; roundRemain = 0; updateRoundUI();
       $('prog').hidden = false;
@@ -2345,7 +2438,12 @@ self.onmessage = async event => {
         $('dropZone').classList.add('pending');
         $('dropPrompt').hidden = false;
         $('fileInfo').hidden = true;
-      } finally { loading = false; $('flow').classList.remove('loading'); fileInput.value = ''; $('prog').hidden = true; updateRoundUI(); }
+      } finally { loading = false; $('flow').classList.remove('loading'); fileInput.value = ''; preview?.end();
+        if (!analysisComplete && sourceFile && elements.length) {
+          $('analysisStatusCard').after(viewerCard);
+          viewerCard.classList.add('viewer-docked');
+          resizeViewports();
+        } $('prog').hidden = true; updateRoundUI(); }
     }
     async function loadFile0(file) {
       pickedItem = null; viewItem = null;
@@ -2370,6 +2468,7 @@ self.onmessage = async event => {
       let progressMessage = 'IFC wird stückweise im Worker eingelesen (OpenModelFromCallback)...';
       lst(progressMessage);
       const progressTimer = setInterval(() => lst(progressMessage), 1000);
+      preview = createStreamPreview();
       let result;
       const tm = [];
       let tMark = performance.now();
@@ -2384,7 +2483,7 @@ self.onmessage = async event => {
         result = await requestIfcWorker('load', { file }, message => {
           progressMessage = message;
           lst(message);
-        });
+        }, packet => preview.add(packet));
       } finally {
         clearInterval(progressTimer);
         stopIfcWorker();
@@ -2407,6 +2506,7 @@ self.onmessage = async event => {
       applyThresholdSuggestions();
       updateStats();
       renderTable();
+      preview.end();
       update3DPreview(true);
       mark('Tabelle/Vorschau');
 
@@ -2431,18 +2531,65 @@ self.onmessage = async event => {
       }
       const sec = ms => (ms / 1000).toFixed(1) + ' s';
       $('stTiming').textContent = `Ladezeit (${activeMode === 'quick' ? 'Quick' : 'Big'}): ` +
-        tm.map(([n, ms]) => `${n} ${sec(ms)}`).join(' · ') + ` · Total ${sec(tm.reduce((a, [, ms]) => a + ms, 0))}`;
+        (preview?.firstMs != null ? `Erstes Bild nach ${sec(preview.firstMs)} · ` : '') + tm.map(([n, ms]) => `${n} ${sec(ms)}`).join(' · ') + ` · Total ${sec(tm.reduce((a, [, ms]) => a + ms, 0))}`;
       if (analysisDetail) $('stTiming').textContent += ' | ' + analysisDetail;
       $('stTiming').hidden = false;
       console.log($('stTiming').textContent);
     }
 
-    let analysisRunning = false, analysisComplete = false;
+    let analysisRunning = false, analysisComplete = false, following = false;
+    // Vorschau wandert während der Erkennung unter die aktive Stufe
+    const viewerCard = $('viewersBox').closest('.card');
+    const viewerHome = document.createComment('viewer');
+    viewerCard.before(viewerHome);
+    new MutationObserver(records => {
+      if (!following) return;
+      const card = records.map(r => r.target).find(t => t.matches('.card.running'));
+      if (!card || card.nextElementSibling === viewerCard) return;
+      card.after(viewerCard);
+      viewerCard.classList.add('viewer-docked');
+      resizeViewports();
+      card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }).observe($('flow'), { subtree: true, attributes: true, attributeFilter: ['class'] });
+    function startFollow() {
+      following = true;
+      $('viewersBox').classList.remove('before-only');
+      $('analysisStatusCard').after(viewerCard);
+      viewerCard.classList.add('viewer-docked');
+      resizeViewports();
+      viewerCard.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      focusedElementId = null;
+      beforeAllGeo?.geo.dispose();
+      beforeAllGeo = null; // neu ohne Geometrie-Art-Farben
+      update3DPreview(true);
+      zoomStopped = false; zoomed = false; lastZoom = 0;
+      for (const vp of [vpBefore, vpAfter]) vp.controls.addEventListener('start', stopZoom);
+    }
+    function endFollow() {
+      if (!following) return;
+      following = false;
+      livePaint = null;
+      document.querySelectorAll('#flow .card[style*="box-shadow"]').forEach(c => c.style.boxShadow = '');
+      undockViewer();
+      cancelAnimationFrame(zoomAnim);
+      for (const vp of [vpBefore, vpAfter]) vp.controls.removeEventListener('start', stopZoom);
+      // zurück zur Gesamtansicht, ausser man hat selbst navigiert
+      if (zoomed && !zoomStopped) fitCameraToGeo(vpBefore.mesh.geometry);
+      needsRender = true;
+    }
+    function undockViewer() {
+      if (!viewerCard.classList.contains('viewer-docked')) return;
+      viewerHome.after(viewerCard);
+      viewerCard.classList.remove('viewer-docked');
+      resizeViewports();
+      $('restCard').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
     $('startAnalysisBtn').onclick = async () => {
       if (analysisRunning || !elements.length) return;
       analysisRunning = true;
       $('startAnalysisBtn').disabled = true;
       setBusy(true);
+      startFollow();
       $('startAnalysisBtn').textContent = 'Erkennung läuft…';
       $('prog').hidden = false;
       try {
@@ -2471,12 +2618,16 @@ self.onmessage = async event => {
         $('startAnalysisBtn').textContent = 'Erneut starten';
       } finally {
         analysisRunning = false;
+        endFollow();
         $('prog').hidden = true;
         setBusy(false, analysisComplete);
       }
     };
 
-    const tick = () => new Promise(r => setTimeout(r));
+    // MessageChannel wird in Hintergrund-Tabs nicht gedrosselt (setTimeout schon)
+    const tickQueue = [], tickChannel = new MessageChannel();
+    tickChannel.port1.onmessage = () => tickQueue.shift()?.();
+    const tick = () => new Promise(r => { tickQueue.push(r); tickChannel.port2.postMessage(0); });
     const giPrims = gi => gi.prim ? [gi.prim] : (gi.mprims || []);
     const viaGi = el => el.isMapped || ($('chkAutoInst').checked && el.inplaceCand && !autoGroupOf.has(el.expressID));
     const SKIP_TYPES = { s: new Set(['IFCSPACE', 'IFCANNOTATION', 'IFCOPENINGELEMENT']), has(t) { return this.s.has(String(t).toUpperCase()); } };
@@ -4292,11 +4443,80 @@ self.onmessage = async event => {
     }
     function killPool() { if (wPool) for (const w of wPool) w.terminate(); wPool = null; wFail = true; }
 
+    const STAGE_COLOR = { box: '#ff8c1a', hbox: '#f2b34d', cylinder: '#1a40d9', hollow: '#8cd1ff', cone: '#d94de6', revolve: '#f2d92e', prism: '#e64040', bend: '#33bf59' };
+    let livePaint = null, zoomAnim = 0, zoomStopped = false, zoomed = false, lastZoom = 0;
+    const stopZoom = () => { zoomStopped = true; cancelAnimationFrame(zoomAnim); };
+    // sanft auf ein Bauteil fahren, Blickrichtung bleibt; weiter weg als beim normalen Einpassen (0.75)
+    function zoomToRange(pos, [start, n]) {
+      const box = new THREE.Box3(), p = new THREE.Vector3();
+      for (let v = start; v < start + n; v++) box.expandByPoint(p.fromBufferAttribute(pos, v));
+      const bs = box.getBoundingSphere(new THREE.Sphere());
+      const model = vpBefore.mesh.geometry.boundingSphere;
+      const radius = Math.max(bs.radius, (model?.radius || 0) * 0.02);
+      if (!(radius > 0)) return;
+      const cam = vpAfter.camera, from = vpAfter.controls.target.clone();
+      const dir = cam.position.clone().sub(from);
+      const d0 = dir.length(), d1 = radius / Math.tan(THREE.MathUtils.degToRad(cam.fov * 0.5)) * 1.5;
+      dir.normalize();
+      const t0 = performance.now();
+      cancelAnimationFrame(zoomAnim);
+      const move = () => {
+        const t = Math.min(1, (performance.now() - t0) / 600), e = t * t * (3 - 2 * t);
+        const target = from.clone().lerp(bs.center, e), dist = d0 + (d1 - d0) * e;
+        for (const vp of [vpBefore, vpAfter]) {
+          vp.controls.target.copy(target);
+          vp.camera.position.copy(target).addScaledVector(dir, dist);
+          vp.controls.update();
+        }
+        needsRender = true;
+        if (t < 1) zoomAnim = requestAnimationFrame(move);
+      };
+      zoomed = true;
+      move();
+    }
+    // NACHHER während der Erkennung: alles grau, Treffer in Stufenfarbe
+    function createLivePainter(elUnits, giUnits) {
+      if (!originAll) originAll = computeTargetOrigin(elements);
+      const res = buildMergedGeometry(elements, false, originAll);
+      const attr = res.geo.getAttribute('color');
+      if (!attr) return null;
+      const bySm = new Map(), byGid = new Map();
+      let off = 0;
+      for (const el of elements) for (const sm of el.subMeshes) {
+        const range = [off, sm.verts.length / 6];
+        off += range[1];
+        bySm.set(sm, range);
+        if (viaGi(el)) { if (!byGid.has(sm.gid)) byGid.set(sm.gid, []); byGid.get(sm.gid).push(range); }
+      }
+      const map = new Map();
+      for (const [el, us] of elUnits) us.forEach((u, i) => map.set(u, [bySm.get(el.subMeshes[i])]));
+      for (const e of giUnits) for (const u of (e[1] ? [e[1]] : e[2])) map.set(u, byGid.get(e[0].gid) || []);
+      const paintRange = ([start, n], c) => { for (let v = start; v < start + n; v++) attr.setXYZ(v, c.r, c.g, c.b); };
+      paintRange([0, off], new THREE.Color('#9ca3af'));
+      setGeo(vpAfter, res);
+      $('lblAfter').textContent = 'Nachher: Treffer farbig';
+      let timer = null;
+      const flush = () => { timer = null; attr.needsUpdate = true; needsRender = true; };
+      // Treffer früherer Iterationen behalten ihre Farbe
+      for (const [u, ranges] of map) if (u.prim) { const c = new THREE.Color(STAGE_COLOR[u.prim.kind] || '#ef4444'); for (const r of ranges) if (r) paintRange(r, c); }
+      flush();
+      return (u, k) => {
+        const c = new THREE.Color(STAGE_COLOR[k] || '#ef4444');
+        for (const r of map.get(u) || []) if (r) paintRange(r, c);
+        const hit = map.get(u)?.[0];
+        if (hit && !zoomStopped && !document.hidden && performance.now() - lastZoom > 1000) {
+          lastZoom = performance.now();
+          zoomToRange(res.geo.getAttribute('position'), hit);
+        }
+        if (!timer) timer = setTimeout(flush, 200);
+      };
+    }
+
     async function runStageUnits(list, k, o, stop, onTick) {
       const out = new Array(list.length);
       let done = 0, found = 0, t0 = performance.now();
       const tickUI = force => { if (force || performance.now() - t0 > 60) { onTick(done, found); t0 = performance.now(); } };
-      const fin = (i, p) => { out[i] = p || null; done++; if (p) found++; };
+      const fin = (i, p) => { out[i] = p || null; done++; if (p) { found++; livePaint?.(list[i], k); } };
       const syncOne = i => fin(i, detectUnit(list[i], k, o));
       const pool = await getPool();
       let broken = !pool;
@@ -4392,13 +4612,13 @@ self.onmessage = async event => {
       let nGi = 0;
       for (const gi of instGids.values()) {
         gi.pc = gi.pc || {};
-        if (doSplit && !gi.fbsm && gi.spl === undefined) {
+        if (doSplit && gi.spl === undefined) {
           const w0 = weldLocal0(gi);
           const sp = splitComponents(w0.positions, w0.indices, 3);
           gi.spl = sp ? { parts: sp.parts.map(p => ({ positions: p.verts, indices: p.indices, pc: {} })), rest: sp.rest ? { positions: sp.rest.verts, indices: sp.rest.indices } : null } : null;
           if (++nGi % 100 === 0) { setStatus(`Zerlege Instanz-Geometrien ${nGi} ...`); await tick(); }
         }
-        const sp = doSplit && !gi.fbsm ? gi.spl : null;
+        const sp = doSplit ? gi.spl : null;
         if (sp) {
           const us = sp.parts.map(pt => ({ cache: pt.pc, getW: () => ({ positions: pt.positions, indices: pt.indices, center: [0, 0, 0] }), ctr: [0, 0, 0], color: gi.sm0.color, prim: null, brep: isBrepItem(gi.sm0) }));
           giUnits.push([gi, null, us, sp]);
@@ -4415,6 +4635,7 @@ self.onmessage = async event => {
         if (d && d.gen === primGen) { u.prim = d.prim; u.round = d.round; } else remaining.push(u);
       }
       if (doRound) roundRemainBefore = remaining.length;
+      livePaint = following && !onlyStage ? createLivePainter(elUnits, giUnits) : null;
       for (const k of (onlyStage ? [onlyStage] : STAGES)) {
         const o0 = st[k];
         if (!o0 || !doRound) { lit(STAGE_UI[k].chk); continue; }
@@ -4424,6 +4645,7 @@ self.onmessage = async event => {
         const card = $(STAGE_UI[k].chk).closest('.card');
         const infoEl = $(STAGE_UI[k].info);
         const skipBtn = card.querySelector('[data-stage-skip]');
+        if (livePaint) card.style.boxShadow = `inset 5px 0 0 ${STAGE_COLOR[k]}`;
         card.classList.add('running');
         card.classList.remove('dim');
         if (skipBtn) { skipBtn.hidden = false; skipBtn.disabled = false; }
@@ -4450,6 +4672,7 @@ self.onmessage = async event => {
         }
         remaining = next;
       }
+      livePaint = null;
       litStages();
       const cEl = { box: 0, hbox: 0, cylinder: 0, hollow: 0, cone: 0, prism: 0, bend: 0, revolve: 0 };
       const cIn = { box: 0, hbox: 0, cylinder: 0, hollow: 0, cone: 0, prism: 0, bend: 0, revolve: 0 };
@@ -5314,6 +5537,7 @@ self.onmessage = async event => {
       setBusy(true);
       let succeeded = false;
       try {
+        if (mode === 'next') startFollow();
         await recompute(Boolean(k), onlyStage ? 'keep' : mode, onlyStage);
         succeeded = true;
       } catch (e) {
@@ -5321,6 +5545,7 @@ self.onmessage = async event => {
         setStatus('Fehler: ' + (e.message || e));
       } finally {
         document.querySelectorAll('.card.running').forEach(c => c.classList.remove('running'));
+        endFollow();
         setBusy(false, analysisComplete);
       }
     };
@@ -6128,11 +6353,12 @@ self.onmessage = async event => {
       step('Referenzindex');
       lst('Dateigrösse pro Typ wird berechnet');
       const byType = new Map();
-      let typeEntityCount = 0;
+      let typeEntityCount = 0, lastRender = performance.now();
       for (const [, e] of entities) {
         byType.set(e.type || '(komplex)', (byType.get(e.type || '(komplex)') || 0) + entSize(e));
         typeEntityCount++;
-        if (typeEntityCount % 5000 === 0) {
+        if (typeEntityCount % 5000 === 0 && performance.now() - lastRender > 500) {
+          lastRender = performance.now();
           const liveTotal = [...byType.values()].reduce((sum, bytes) => sum + bytes, 0);
           renderTypeSummary(byType, liveTotal);
           await tick();
@@ -6704,7 +6930,7 @@ self.onmessage = async event => {
         };
         for (const gi of instGids.values()) {
           if (autoOn && gi.els.size && [...gi.els].every(e => !e.isMapped && autoGroupOf.has(e.expressID))) continue;
-          const mpr = primOn && gi.mprims && gi.mprims.length && !gi.fbsm ? gi.mprims : null;
+          const mpr = primOn && gi.mprims && gi.mprims.length ? gi.mprims : null;
           if (mpr) {
             addPlannedMode(gi.ownerRep, 'SweptSolid');
             if (gi.rest && gi.rest.indices.length) addPlannedMode(gi.ownerRep, 'Tessellation');
@@ -6777,12 +7003,12 @@ self.onmessage = async event => {
             let g = fbsmGroups.get(gi.fbsm);
             if (!g) {
               const kids = extractRefs(entities.get(gi.fbsm).argsStr);
-              g = { ok: kids.length > 0 && kids.every(c => instGids.has(c)), ids: [], rep: gi.ownerRep, n: kids.length };
+              g = { ok: kids.length > 0 && kids.every(c => instGids.has(c)), ids: [], done: 0, rep: gi.ownerRep, n: kids.length };
               fbsmGroups.set(gi.fbsm, g);
             }
             if (!g.ok) continue;
           }
-          const mpr = primOn && gi.mprims && gi.mprims.length && !gi.fbsm ? gi.mprims : null;
+          const mpr = primOn && gi.mprims && gi.mprims.length ? gi.mprims : null;
           if (mpr) {
             let nb = 0;
             for (const p of mpr) nb += estPrimBytes(p);
@@ -6805,13 +7031,14 @@ self.onmessage = async event => {
               }
             }
             if (rst) newIds.push(addTFS(rst));
-            replaceRepItem(ownerE, gi.gid, newIds);
+            if (gi.fbsm) { const g = fbsmGroups.get(gi.fbsm); g.ids.push(...newIds); g.done++; }
+            else replaceRepItem(ownerE, gi.gid, newIds);
             if (asTessellation) instWritten += mpr.length;
             else instPrimWritten += mpr.length;
             if (!repItemModes.has(gi.ownerRep)) repItemModes.set(gi.ownerRep, new Set());
             if (rst) repItemModes.get(gi.ownerRep).add('Tessellation');
             if (!asTessellation) repItemModes.get(gi.ownerRep).add('SweptSolid');
-            oldRoots.push(gi.gid);
+            oldRoots.push(gi.fbsm || gi.gid);
             continue;
           }
           const isPrim = primOn && gi.prim;
@@ -6838,14 +7065,14 @@ self.onmessage = async event => {
             newId = addTFS(gi.dec);
             instWritten++;
           }
-          if (gi.fbsm) fbsmGroups.get(gi.fbsm).ids.push(newId);
+          if (gi.fbsm) { const g = fbsmGroups.get(gi.fbsm); g.ids.push(newId); g.done++; }
           else replaceRepItem(ownerEnt, gi.gid, isPrim && splitMixedOwners.has(gi.ownerRep) ? [] : [newId]);
           if (!repItemModes.has(gi.ownerRep)) repItemModes.set(gi.ownerRep, new Set());
           repItemModes.get(gi.ownerRep).add(isPrim ? 'SweptSolid' : 'Tessellation');
           oldRoots.push(gi.fbsm || gi.gid);
         }
         for (const [fid, g] of fbsmGroups) {
-          if (!g.ok || g.ids.length !== g.n) {
+          if (!g.ok || g.done !== g.n) {
             oldRoots.push(...g.ids);
             continue;
           }
